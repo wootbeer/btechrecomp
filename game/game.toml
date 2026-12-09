@@ -1,0 +1,11 @@
+[game]
+output_prefix = "btech"
+jump_table_autodiscovery = true
+
+[ram_layout]
+initial_ssp = 0xFFFFFFFC
+vbla_stack = 0xFFFFFFFC
+intr_stack = 0xFFFFFFFC
+
+[functions]
+extra = [0x000200, 0x01FE54, 0x01FE62]

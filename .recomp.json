@@ -1,0 +1,12 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "BattleTech: A Game of Armored Combat",
+  "system": "Genesis",
+  "type": "recomp",
+  "toolchain": "segagenesisrecomp",
+  "status": "exploring",
+  "project": "btechrecomp",
+  "original": {
+    "sha1": "ee22ae12053928b652f9b9f513499181b01c8429"
+  }
+}

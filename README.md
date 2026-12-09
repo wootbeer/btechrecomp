@@ -1,2 +1,44 @@
 # btechrecomp
-battletech sega genesis recomp and port
+
+A static recompilation of **BattleTech: A Game of Armored Combat** (Sega Genesis, Extreme Entertainment Group, 1994) to native C, built on the [segagenesisrecomp](https://github.com/mstan/segagenesisrecomp) framework.
+
+This is an unofficial fan project. No game data is included; you need your own copy of the cartridge.
+
+## Supported ROM
+
+| | |
+|---|---|
+| Release | BattleTech: A Game of Armored Combat (USA), serial `GM T-22066 -00` |
+| Size | 2,097,152 bytes (raw `.bin`/`.md`, not interleaved `.smd`) |
+| CRC32 | `409E5D14` |
+| SHA-1 | `ee22ae12053928b652f9b9f513499181b01c8429` |
+
+## Building (Windows)
+
+Install Git, Python 3.11+, and MSYS2 with the MinGW64 GCC/G++, CMake, Ninja and SDL2 packages, with the MinGW64 `bin` directory on `PATH`.
+
+```powershell
+git clone --recurse-submodules https://github.com/wootbeer/btechrecomp.git C:\dev\btechrecomp
+cd C:\dev\btechrecomp
+python segagenesisrecomp/tools/build_title.py --title . --rom "C:\path\to\BattleTech.bin" --build-dir ..\build\btech
+```
+
+The program is `..\build\btech\bin\BattleTechRecomp.exe`. Linux works the same way with GCC/Clang, SDL2 and OpenGL development packages. The build is incremental: run the same command again after changes. See [segagenesisrecomp/docs/BUILDING.md](https://github.com/mstan/segagenesisrecomp/blob/main/docs/BUILDING.md) for profiles and packaging.
+
+Generated C goes in the build directory and is never committed. The ROM is read, never copied into the tree.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `title.json` | Program identity, ROM checksums, sources |
+| `game/game.toml` | Recompiler configuration: function seeds, jump tables, RAM layout |
+| `game/btech_spec.c` | Game hooks (`g_game_spec`) |
+| `segagenesisrecomp/` | Pinned framework (submodule) |
+| `recomp-ui/` | Pinned launcher/menu UI (submodule) |
+
+See [STATUS.md](STATUS.md) for progress and [docs/MOD_IDEAS.md](docs/MOD_IDEAS.md) for planned optional features.
+
+## License
+
+The game is © 1994 FASA Corporation / Extreme Entertainment Group. BattleTech is a trademark of its owners. The framework is licensed separately; see `segagenesisrecomp/LICENSE.md`.

@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "project": "BattleTechRecomp",
+  "version": "0.1.0",
+  "programs": [
+    {
+      "target": "BattleTechRecomp",
+      "name": "BattleTech: A Game of Armored Combat",
+      "prefix": "btech",
+      "game": "game",
+      "rom": "btech.bin",
+      "cover": "boxart.png",
+      "sources": [
+        "game/btech_spec.c"
+      ],
+      "cartridge": {
+        "crc32": "409E5D14",
+        "sha256": "a70d7224609fb97f752515a177dcc8a4f9e5d9530b3011373b093eb613b64e4e",
+        "size": 2097152,
+        "serial": "GM T-22066 -00"
+      },
+      "mods": []
+    }
+  ]
+}
