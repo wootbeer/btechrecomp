@@ -1,0 +1,26 @@
+# Dispatch-table targets read from the disassembly.
+# Each table is documented with its dispatch site, so it can be re-derived from the ROM.
+
+[functions]
+extra = [
+    # Table A: self-relative word offsets at $00A10A-$00A289.
+    # Dispatch at $009CBA: lea $A0E8,a1; adda.w d3,a1 (d3 = 2*d7, d7 > $10 by the
+    # check at $009CB0); adda.w (a1),a1; jsr (a1). Target = entry address + entry word.
+    # 192 entries, 46 unique targets. Code continues at $00A28A, the first target.
+    # The recompiler's "pcrel16" format is relative to the table base, so these are seeds.
+    0x009B26, 0x009CD2, 0x009CE4, 0x009CF2, 0x009D00, 0x009D0A,
+    0x009D1C, 0x009DAA, 0x009DEA, 0x009DF8, 0x009E02, 0x009E10,
+    0x009E1E, 0x009E2C, 0x009F9E, 0x009FB0, 0x009FF8, 0x00A00E,
+    0x00A0B0, 0x00A0CE, 0x00A0EC, 0x00A104, 0x00A106, 0x00A108,
+    0x00A28A, 0x00A290, 0x00A296, 0x00A29C, 0x00A3F6, 0x00A404,
+    0x00A412, 0x00A45A, 0x00A468, 0x00A476, 0x00A484, 0x00A492,
+    0x00A49A, 0x00A4AC, 0x00A4BE, 0x00A4D0, 0x00A4E2, 0x00A4F0,
+    0x00A4F8, 0x00A500, 0x00A508, 0x00A65E,
+    # Table B: 32-bit handler addresses at $006846-$006881, one per object type.
+    # Dispatch at $006820: movea.l (a1,d0.w),a2; jsr (a2), with a1 = $6846 and d0 = $1A(a0)
+    # for each of the 30 slots at $FF0CB6 (stride $44). Offset 0 is skipped (d0 = 0);
+    # entries at offsets $0C and $10 are zero.
+    0x00650E, 0x006646, 0x00666A, 0x006684, 0x0066A8, 0x0066CE,
+    0x0066F2, 0x006844, 0x006882, 0x0069BE, 0x006D5A, 0x006D8A,
+    0x006DFE,
+]

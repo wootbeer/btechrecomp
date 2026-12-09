@@ -1,6 +1,7 @@
 [game]
 output_prefix = "btech"
 jump_table_autodiscovery = true
+discovery_files = ["btech_tables.toml"]
 
 [ram_layout]
 initial_ssp = 0xFFFFFFFC

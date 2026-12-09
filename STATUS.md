@@ -17,6 +17,25 @@ Title created with the framework's `tools/new_title.py`. Engine pinned at segage
 - In that run, 1,075 calls fell back to the interpreter (99.6% native). `floor_coverage.toml` lists 53 entries reached by computed dispatch near `$009CD2`–`$00A4D0` and `$005D6C`–`$00F02A`. They are not yet in `game.toml`: each needs checking against a disassembly first (framework principle #16).
 - The Z80 sound program runs on the interpreter (no static Z80 catalog yet). Audio was not listened to.
 
+## Round 2 — first Windows run; two dispatch tables (2026-12-09)
+
+**Windows** (user's machine, quick build, Direct3D 11 renderer, XInput pad, 48 kHz audio): the game starts and runs. The console log shows no errors: 99.28% of 68000 instructions native, and the Z80 runs on the interpreter as expected. PowerShell flags the first stderr line (`[gamepad] P1: XInput Controller #1`) as `NativeCommandError`; that is PowerShell wrapping stderr, not a fault.
+
+**Dispatch tables**, read from the disassembly, are in `game/btech_tables.toml` (merged through `discovery_files`):
+
+- Table A, `$00A10A-$00A289`: 192 self-relative word offsets, called from `$009CBA` (`adda.w (a1),a1; jsr (a1)`). 46 targets. The framework's `pcrel16` table format is base-relative, so the targets are listed as seeds.
+- Table B, `$006846-$006881`: 32-bit handler addresses per object type, called from `$006820` for the 30 object slots at `$FF0CB6`. 13 targets.
+
+Result: 564 functions (was 481). The same scripted session went from 100,300 interpreted 68000 instructions to 3,724 (99.986% native), with 0 dispatch misses, interior-label misses or unsafe floor runs.
+
+**Remaining fallbacks** (`floor_coverage.toml`): `$008E96`, `$00C91C`, `$00C970`, `$01F752` and their callees. These are callback pointers stored in data records, not code tables:
+
+- `$008E96`: records around `$006FD0`, reached from the screen descriptor whose pointer `$00F63C` stores in `$FFFF4090` (also read by `$009C60`).
+- `$00C91C` / `$00C970`: data around `$08A294`.
+- `$01F752`: a 7-entry handler table at `$01F03A` (no absolute reference found; probably PC-relative).
+
+Decode those record formats before seeding them.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
