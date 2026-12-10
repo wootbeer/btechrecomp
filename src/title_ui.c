@@ -7,6 +7,7 @@
 #include "controls.h"
 #include "input_ui.h"
 #include "steam.h"
+#include "revival.h"
 
 static RecompRuntimeUiItem s_items[TITLE_UI_MAX_ITEMS];
 static size_t s_count;
@@ -37,6 +38,8 @@ size_t title_ui_items(const RecompRuntimeUiItem **items)
         for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
         n = cheats_ui_items(&part);
         for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
+        n = revival_ui_items(&part);
+        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
 #ifndef __ANDROID__   /* no Steam on Android */
         if (s_count < TITLE_UI_MAX_ITEMS) s_items[s_count++] = s_steam_item;
 #endif
@@ -49,7 +52,8 @@ int title_ui_get(const char *key, int *out)
 {
     refresh_steam_label();   /* rows are read while the menu is drawn */
     input_ui_refresh();
-    return controls_ui_get(key, out) || input_ui_get(key, out) || cheats_ui_get(key, out);
+    return controls_ui_get(key, out) || input_ui_get(key, out) || cheats_ui_get(key, out) ||
+           revival_ui_get(key, out);
 }
 
 int title_ui_action(const char *key)
@@ -71,7 +75,7 @@ int title_ui_event(const union SDL_Event *ev, RecompRuntimeUi *ui)
 int title_ui_set(const char *key, int v, int *accepted)
 {
     return controls_ui_set(key, v, accepted) || input_ui_set(key, v, accepted) ||
-           cheats_ui_set(key, v, accepted);
+           cheats_ui_set(key, v, accepted) || revival_ui_set(key, v, accepted);
 }
 
 /* `path` is cheats.ini next to the exe; controls.ini sits beside it. */
@@ -93,6 +97,9 @@ void title_ui_load(const char *path)
     sibling(settings, sizeof settings, path, "settings.ini");
     input_ui_set_settings_path(settings);
     cheats_ui_load(path);
+    char mods[700];
+    sibling(mods, sizeof mods, path, "mods.ini");
+    revival_ui_load(mods);
 }
 
 int title_ui_save(const char *path)
@@ -100,5 +107,8 @@ int title_ui_save(const char *path)
     char controls[700];
     sibling(controls, sizeof controls, path, "controls.ini");
     int ok = controls_ui_save(controls);
+    char mods[700];
+    sibling(mods, sizeof mods, path, "mods.ini");
+    ok = revival_ui_save(mods) && ok;
     return cheats_ui_save(path) && ok;
 }

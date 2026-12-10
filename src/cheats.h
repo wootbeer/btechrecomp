@@ -11,5 +11,6 @@ void cheats_ui_load(const char *path);
 int cheats_ui_save(const char *path);
 int btech_cheats_instruction_hook(uint32_t pc);
 void btech_cheats_post_reset(void);
+void btech_cheats_rom_release(void);
 void btech_cheats_frame(void);
 #endif

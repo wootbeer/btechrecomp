@@ -146,9 +146,21 @@ A review of every title-added file found these, all fixed:
 - **Saves:** cheats.ini, controls.ini and video-filters.ini are written to a `.tmp` file and renamed over the old one (`src/save_file.h`).
 - **Portable mode:** an AppImage now honours `portable.txt` next to the `.AppImage` file. Only Flatpak is treated as read-only.
 
+## Round 11 — Operation REVIVAL (hack #4240) as a mod (2026-12-10)
+
+- **Operation REVIVAL v1.2** runs from the player's own `.ips` file, applied in memory at reset (`src/revival.c`, Esc menu → Mods, `--mods.revival`, saved in `mods.ini`). See [docs/MODS.md](docs/MODS.md).
+  - The patch's 86 records change data, text and graphics only, plus two code words. Those two are the existing Keep gun and No bump damage Game Genie codes, so they reuse the same hooks.
+  - The Z80 sound driver is untouched. A build made straight from the patched ROM finds the same 586 functions.
+  - Check: a scripted 12-checkpoint run gives RAM and screenshots identical to that patched-ROM build.
+- **Bug found and fixed: ROM cheats never applied.** The runner never calls `GameSpec.on_post_reset`, so the max-ammo cheats and cheats.txt ROM codes did nothing. A game hook at the reset entry (`0x000200`, game.toml) now runs the post-reset work at power-on and every reset. In order:
+  1. take out the cheat patches
+  2. apply or remove REVIVAL
+  3. put the cheats back
+
+  Checked: with "Machine gun holds 999" on, the machine gun now starts at 999 instead of 350.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
 2. Play through later missions by hand and watch `floor_coverage.toml` (should stay empty).
-3. ROM hack #4240 balance mods as options.
-4. Start a labeled disassembly (`docs/DISASSEMBLIES.md` in the framework) to name RAM and routines.
+3. Start a labeled disassembly (`docs/DISASSEMBLIES.md` in the framework) to name RAM and routines.

@@ -57,6 +57,7 @@ Run `--list-settings` to see each setting's current value. The ids:
 | `input.p1.pad_type` | 3-button, 6-button |
 | `input.p1.deadzone` | 0-90 |
 | `cheats.*` | see `--list-settings` and [CHEATS.md](CHEATS.md) |
+| `mods.revival` | on/off: Operation REVIVAL, applied at the next reset ([MODS.md](MODS.md)) |
 
 ### Bindings
 

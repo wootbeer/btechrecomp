@@ -59,6 +59,9 @@ addr = 0x004CD6
 kind = "game_hook"
 
 # Modern controls (src/controls.c).
+[[widescreen_site]]   # reset entry: the first instruction after power-on or reset. The
+addr = 0x000200       # cheats' and Operation REVIVAL's ROM patches go in here (the
+kind = "game_hook"    # runner never calls GameSpec.on_post_reset)
 [[widescreen_site]]   # bsr $1DF3E: the torso turns toward $20A; aim sets it first
 addr = 0x01D908
 kind = "game_hook"

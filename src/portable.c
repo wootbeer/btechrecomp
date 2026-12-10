@@ -21,6 +21,7 @@
 
 #include "title_ui.h"
 #include "save_file.h"
+#include "revival.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -139,6 +140,7 @@ const char *title_logs_base(const char *exe_dir, const char *data_dir)
 
 void title_logs_open(const char *exe_dir, const char *data_dir)
 {
+    revival_set_dirs(exe_dir, data_dir);   /* where to look for the REVIVAL .ips */
     const char *base = title_logs_base(exe_dir, data_dir);
     char dir[1100], path[1200];
     snprintf(dir, sizeof dir, "%s/logs", base);

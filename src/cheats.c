@@ -21,6 +21,7 @@
 #include "save_file.h"
 #include "recomp_runtime_ui.h"
 #include "cheats.h"
+#include "revival.h"
 
 /* ------------------------------------------------------------------ */
 /* The cheats                                                           */
@@ -323,12 +324,12 @@ int btech_cheats_instruction_hook(uint32_t pc) {
     case 0x01EB58: undo_restore(&s_undo_shot); break;
     /* AM0A-CA26: skip add.w d4,$1C0(a3). */
     case 0x01EC1C:
-        if (s_value[CH_NO_BUMP_DAMAGE]) undo_save(&s_undo_bump, g_cpu.A[3] + 0x1C0);
+        if (s_value[CH_NO_BUMP_DAMAGE] || revival_active()) undo_save(&s_undo_bump, g_cpu.A[3] + 0x1C0);
         break;
     case 0x01EC20: undo_restore(&s_undo_bump); break;
     /* ATGA-CA54: skip move.w #$FFFF,$1F6(a3). */
     case 0x010C7A:
-        if (s_value[CH_KEEP_GUN]) undo_save(&s_undo_gun, g_cpu.A[3] + 0x1F6);
+        if (s_value[CH_KEEP_GUN] || revival_active()) undo_save(&s_undo_gun, g_cpu.A[3] + 0x1F6);
         break;
     case 0x010C80: undo_restore(&s_undo_gun); break;
     /* Start lives, xx3T-AAHL: the immediate of move.w #3,$FFCAC6 at $F3E8. */
@@ -360,6 +361,15 @@ int btech_cheats_instruction_hook(uint32_t pc) {
 void btech_cheats_post_reset(void) {
     s_rom_ready = 1;
     sync_rom_patches();
+}
+
+/* Take every cheat ROM patch out, so the original bytes are in g_rom (before
+ * Operation REVIVAL changes them); btech_cheats_post_reset puts them back. */
+void btech_cheats_rom_release(void) {
+    if (!s_rom_ready) return;
+    for (int i = s_custom_rom_count - 1; i >= 0; --i) rom_patch_apply(&s_custom_rom[i], 0);
+    for (int i = CH_COUNT - 1; i >= 0; --i)
+        if (s_rom_patches[i].addr) rom_patch_apply(&s_rom_patches[i], 0);
 }
 
 void btech_cheats_frame(void) {

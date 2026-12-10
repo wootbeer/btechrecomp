@@ -10,6 +10,7 @@ This is an unofficial fan project. No game data is included; you need your own c
 - **Rebind controls in game**: keys, pad buttons, device, pad type and deadzone (Esc menu → Input)
 - **Modern controls**: dual-stick (left stick walks the legs, right stick aims the torso) or WASD + mouse aim (Esc menu → Controls; see [docs/CONTROLS.md](docs/CONTROLS.md))
 - **Cheats**: the published Game Genie and Action Replay codes, plus your own in `cheats.txt` (Esc menu → Cheats; see [docs/CHEATS.md](docs/CHEATS.md))
+- **Operation REVIVAL**: play hack #4240 from its `.ips` file on your normal ROM (Esc menu → Mods; see [docs/MODS.md](docs/MODS.md))
 
 ## Supported ROM
 
@@ -54,7 +55,7 @@ Generated C goes in the build directory and is never committed. The ROM is read,
 | `segagenesisrecomp/` | Pinned framework (submodule) |
 | `recomp-ui/` | Pinned launcher/menu UI (submodule) |
 
-See [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md) for command-line options, portable mode and Add to Steam, and [STATUS.md](STATUS.md) for progress and [docs/MOD_IDEAS.md](docs/MOD_IDEAS.md) for planned optional features.
+See [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md) for command-line options, portable mode and Add to Steam, and [STATUS.md](STATUS.md) for progress and [docs/MODS.md](docs/MODS.md) for optional mods such as Operation REVIVAL.
 
 ## License
 
