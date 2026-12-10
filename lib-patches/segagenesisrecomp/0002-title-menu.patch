@@ -39,17 +39,18 @@ diff --git a/runner/main.c b/runner/main.c
      if (g_game_spec.state_size && (!strcmp(i->key,"states.save") || !strcmp(i->key,"states.load"))) {
          char path[32]; snprintf(path,sizeof path,"native_save_%d.bin",s_quickstate_slot);
          int ok=!strcmp(i->key,"states.save")?runner_save_state_file(path):runner_load_state_file(path);
-@@ -2675,6 +2681,9 @@
+@@ -2675,6 +2681,10 @@
          SDL_free(pref);
      }
  #endif
 +    /* Portable mode: portable.txt keeps settings in the game's folder (btechrecomp). */
 +    if (!s_data_dir[0] && !(user_dir && *user_dir))
 +        title_data_dir(s_exe_dir, s_data_dir, sizeof s_data_dir);
++    title_logs_open(s_exe_dir, s_data_dir);   /* logs/ in the game's folder (btechrecomp) */
  #if defined(__ANDROID__)
      genesis_android_set_gameplay(0);
      SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
-@@ -2890,6 +2899,10 @@
+@@ -2890,6 +2900,10 @@
              }
              custom_video_cli = argv[++i];
              s_custom_video_cli = custom_video_cli;
@@ -60,7 +61,7 @@ diff --git a/runner/main.c b/runner/main.c
          } else if (argv[i][0] != '-') {
              rom_path = argv[i];
          }
-@@ -2951,6 +2964,7 @@
+@@ -2951,6 +2965,7 @@
      char settings_ini[600], rom_cfg_path[600];
      snprintf(settings_ini, sizeof settings_ini, "%s", exe_relative("settings.ini"));
      screen_filter_load(exe_relative("video-filters.ini"));
@@ -68,7 +69,7 @@ diff --git a/runner/main.c b/runner/main.c
      /* rom.cfg is per-game (keyed by short_name) so multiple game exes sharing one
       * output directory â€” the Sonic3AndKnucklesRecomp repo's 3 modes â€” each
       * remember their own last ROM. settings.ini stays shared (one set of
-@@ -2968,6 +2982,10 @@
+@@ -2968,6 +2983,10 @@
      app_config_load(settings_ini);   /* also seeds g_input_map controller bindings */
      genesis_preloaded_mod_initialize(settings_ini,g_game_spec.short_name);
      if (g_game_spec.load_settings) g_game_spec.load_settings(settings_ini);
@@ -79,7 +80,7 @@ diff --git a/runner/main.c b/runner/main.c
  #if GENESIS_HAS_RECOMP_NET
      /* Offers Mods > Diagnostics > Online diagnostics and, when it is on,
       * starts the file now (before the launcher and lobby run). */
-@@ -3050,7 +3068,7 @@
+@@ -3050,7 +3069,7 @@
          if (force_launcher || (!positional_rom && !automation)) {
              static char cached_rom[600];
              int booted_cached = 0;
@@ -88,7 +89,7 @@ diff --git a/runner/main.c b/runner/main.c
                  rom_cfg_read(rom_cfg_path, cached_rom, sizeof cached_rom)) {
                  FILE *probe = fopen(cached_rom, "rb");
                  if (probe) { fclose(probe); rom_path = cached_rom; booted_cached = 1; }
-@@ -3479,7 +3497,7 @@
+@@ -3479,7 +3498,7 @@
              cfg.features &= ~RECOMP_RUNTIME_UI_STANDARD_VIEW_MODE;
          }
          {
@@ -97,7 +98,7 @@ diff --git a/runner/main.c b/runner/main.c
              if (game_video_has_viewport(g_game_spec.video)) {
                  memcpy(items,s_video_mod_items,sizeof s_video_mod_items); count=2;
              }
-@@ -3491,6 +3509,12 @@
+@@ -3491,6 +3510,12 @@
              if (!g_game_spec.state_unavailable_reason || !g_game_spec.state_unavailable_reason()) {
                  memcpy(items+count,s_quickstate_items,sizeof s_quickstate_items);count+=3;
              }
@@ -110,7 +111,16 @@ diff --git a/runner/main.c b/runner/main.c
              cfg.extra_items=items;cfg.extra_item_count=count;
          }
          s_runtime_ui.ui = recomp_runtime_ui_create_standard(&cfg);
-@@ -3915,6 +3939,9 @@
+@@ -3738,7 +3763,7 @@
+             fprintf(stderr,"[feedback-replay] cannot capture effective mod settings; capture disabled\n");
+             g_app_config.replay_diagnostics=0;
+         }
+-        if(!genesis_replay_init(*s_data_dir?s_data_dir:s_exe_dir,replay_path,replay_rom_crc,rom_raw_len,
++        if(!genesis_replay_init(title_logs_base(s_exe_dir,s_data_dir),replay_path,replay_rom_crc,rom_raw_len,
+             replay_path?sram_buf():s_sram_boot_image,sram_size(),s_sram_loaded_at_boot,settings_ini,replay_view)) {genesis_replay_shutdown();return 1;}
+         free(s_sram_boot_image);s_sram_boot_image=NULL;
+     }
+@@ -3915,6 +3940,9 @@
                  SDL_DestroyTexture(s_load_hold_texture);s_load_hold_texture=NULL;
              }
              load_hold_event(&ev, window);

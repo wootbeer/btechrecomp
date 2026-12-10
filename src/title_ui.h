@@ -26,6 +26,10 @@ int title_ui_event(const union SDL_Event *ev, RecompRuntimeUi *ui);
 /* Portable mode (src/portable.c): fill `out` (with a trailing separator) and
  * return 1 to keep settings and saves there instead of `exe_dir`. */
 int title_data_dir(const char *exe_dir, char *out, size_t size);
+/* The folder that holds logs/: the game's folder when it can be written. */
+const char *title_logs_base(const char *exe_dir, const char *data_dir);
+/* Console log, crash log: <base>/logs/btech-console.log, last_error.log. */
+void title_logs_open(const char *exe_dir, const char *data_dir);
 
 /* Command line (src/cli.c). title_cli_arg: 1 when argv[*index] (and maybe
  * the next) was taken. title_cli_apply runs after the settings load: -1 to

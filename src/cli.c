@@ -304,6 +304,24 @@ int title_cli_apply(const char *cheats_ini)
 {
     if (s_help) { print_help(); return 0; }
     int changed = 0, failed = 0;
+    {
+        /* Steam Deck (Steam sets SteamDeck=1): the first run starts
+         * borderless fullscreen; a window on the 1280x800 screen is fiddly. */
+        const char *deck = getenv("SteamDeck");
+        char path[800];
+        snprintf(path, sizeof path, "%s", cheats_ini);
+        char *slash = strrchr(path, '/'), *bslash = strrchr(path, '\\');
+        char *end = slash > bslash ? slash : bslash;
+        size_t at = end ? (size_t)(end + 1 - path) : 0;
+        snprintf(path + at, sizeof path - at, "settings.ini");
+        FILE *f = fopen(path, "r");
+        if (f) fclose(f);
+        else if (deck && !strcmp(deck, "1") && g_app_config.fullscreen == 0) {
+            g_app_config.fullscreen = 1;
+            ++changed;
+            fprintf(stderr, "[cli] Steam Deck: first run, borderless fullscreen\n");
+        }
+    }
     for (int i = 0; i < s_setting_count; ++i) {
         if (apply_one(s_settings[i].id, s_settings[i].value)) ++changed;
         else ++failed;

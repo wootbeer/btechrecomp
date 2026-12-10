@@ -1,4 +1,4 @@
-# Command line, portable mode and Steam
+# Command line, portable mode, logs and Steam
 
 ## Command line
 
@@ -77,6 +77,28 @@ To move between the two, copy the `.ini` files, `saves/` and `states/` across.
 
 `GENESIS_USER_DIR` still overrides both. AppImage and Flatpak builds always use the profile folder.
 
+## Logs
+
+Logs go to the `logs` folder in the game's folder:
+
+| File | What |
+|---|---|
+| `btech-console.log` | Everything the game printed this run. The previous run is `btech-console.log.previous`. |
+| `last_error.log` | Written only if the game crashes or stops on an error. |
+| `BTECH-feedback.replay` and the files next to it | A replay of the session, for reporting a bug. |
+
+If the game's folder can't be written to (Program Files, an AppImage), `logs` goes in the settings folder instead. The first line of the console output names the log's path.
+
+When reporting a problem, zip the whole `logs` folder.
+
+## Steam Deck
+
+- **Running it:** use the Linux AppImage, or the tarball's `run.sh` (`package_title.py --platform linux`). Both bundle every library except glibc. The Deck's glibc must be at least as new as the build machine's, so build release packages on an older base: Ubuntu 22.04, or the Steam Runtime 3 "sniper" SDK container.
+- **First run:** the game starts borderless fullscreen (Steam sets `SteamDeck=1`). Change this under Esc > Video, or with `--windowed`.
+- **Adding it to Steam:** do this in **Desktop Mode** (Esc > System > Add to Steam, or `--add-to-steam`), then return to Game Mode. In Game Mode, Steam is the whole session and can't be closed, so the game refuses and says to switch to Desktop Mode. It also refuses when it was started from Steam.
+- **Controls:** the Deck's controls reach the game as a standard gamepad. The right stick aims the torso, as on any pad ([CONTROLS.md](CONTROLS.md)).
+- **Steam Flatpak:** its folder (`~/.var/app/com.valvesoftware.Steam`) is found too, but the Flatpak can only start the game if it is allowed to see the game's folder.
+
 ## Add to Steam
 
 **System > Add to Steam** in the Esc menu, or `--add-to-steam`, adds the game to Steam as a non-Steam game. It works for every Steam account on the machine.
@@ -88,7 +110,7 @@ To move between the two, copy the `.ini` files, `saves/` and `states/` across.
 Artwork is not shipped with the game. Steam's cover, wide capsule and banner are made from:
 
 1. `steam_cover.png` / `.jpg` (portrait or square) and `steam_banner.png` / `.jpg` (wide), if you put them next to the program. You can download these from [SteamGridDB](https://www.steamgriddb.com/).
-2. Otherwise, the images at the addresses built into `src/steam_shortcut.cpp` (`kArtUrls`), downloaded at that moment.
+2. Otherwise, the SteamGridDB images whose addresses are built into `src/steam_shortcut.cpp` (`kArtUrls`), downloaded at that moment: a square cover and a wide Genesis-style banner.
 3. Otherwise, Steam's plain placeholder.
 
 The pictures are resized and cropped to Steam's sizes and saved in Steam's `config/grid/` folder.

@@ -19,6 +19,7 @@ namespace btech_steam {
     // Started from Steam: it's in the library already.
     bool started_from_steam();
     bool steam_running();
+    bool in_game_mode();   // Steam Deck Game Mode (gamescope)
     // Asks Steam to exit (steam://exit) and waits up to `seconds` for it.
     bool close_steam_and_wait(int seconds);
     // Starts Steam at its library (steam://open/games).

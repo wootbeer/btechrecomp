@@ -57,6 +57,11 @@ static int write_marker(const char *path)
 
 int title_data_dir(const char *exe_dir, char *out, size_t size)
 {
+#ifdef __ANDROID__
+    /* The app's own files folder; the engine chose it already. */
+    (void)exe_dir; (void)out; (void)size;
+    return 0;
+#endif
     /* AppImage and Flatpak: the game's folder isn't the player's to write. */
     int sealed = getenv("APPIMAGE") || getenv("FLATPAK_ID");
     char path[1024], profile[700];
@@ -83,4 +88,58 @@ int title_data_dir(const char *exe_dir, char *out, size_t size)
     snprintf(out, size, "%s", profile);
     fprintf(stderr, "[portable] settings in %s (put portable.txt next to the game to keep them there)\n", profile);
     return 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* Logs: <game folder>/logs, so they are easy to find and attach.       */
+/* Falls back to the settings folder when the game's folder can't be   */
+/* written (Program Files, AppImage, Flatpak, Android).                 */
+
+int console_capture_open_file(const char *path, const char *header);   /* runner */
+void crash_report_set_log_path(const char *path);                       /* runner */
+
+static char s_logs_base[1024];
+
+static int writable_logs(const char *base)
+{
+    char dir[1100], probe[1200];
+    snprintf(dir, sizeof dir, "%slogs", base);
+    make_dir(dir);
+    snprintf(probe, sizeof probe, "%s/.write-test", dir);
+    FILE *f = fopen(probe, "w");
+    if (!f) return 0;
+    fclose(f);
+    remove(probe);
+    return 1;
+}
+
+const char *title_logs_base(const char *exe_dir, const char *data_dir)
+{
+    if (s_logs_base[0]) return s_logs_base;
+    int sealed = getenv("APPIMAGE") || getenv("FLATPAK_ID");
+#ifdef __ANDROID__
+    sealed = 1;
+#endif
+    const char *first = sealed ? NULL : exe_dir;
+    const char *second = (data_dir && *data_dir) ? data_dir : exe_dir;
+    if (first && *first && writable_logs(first)) snprintf(s_logs_base, sizeof s_logs_base, "%s", first);
+    else snprintf(s_logs_base, sizeof s_logs_base, "%s", second);
+    /* The engine joins "<base>/logs"; drop a trailing separator so the
+     * path reads cleanly (a "\\/logs" join works but looks odd). */
+    size_t n = strlen(s_logs_base);
+    while (n > 1 && (s_logs_base[n - 1] == '/' || s_logs_base[n - 1] == '\\')) s_logs_base[--n] = 0;
+    return s_logs_base;
+}
+
+void title_logs_open(const char *exe_dir, const char *data_dir)
+{
+    const char *base = title_logs_base(exe_dir, data_dir);
+    char dir[1100], path[1200];
+    snprintf(dir, sizeof dir, "%s/logs", base);
+    make_dir(dir);
+    snprintf(path, sizeof path, "%s/last_error.log", dir);
+    crash_report_set_log_path(path);
+    snprintf(path, sizeof path, "%s/btech-console.log", dir);
+    if (console_capture_open_file(path, "BattleTech Recomp console log (the previous run is btech-console.log.previous)\n"))
+        fprintf(stderr, "[logs] %s\n", path);
 }

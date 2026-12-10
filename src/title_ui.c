@@ -37,7 +37,9 @@ size_t title_ui_items(const RecompRuntimeUiItem **items)
         for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
         n = cheats_ui_items(&part);
         for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
+#ifndef __ANDROID__   /* no Steam on Android */
         if (s_count < TITLE_UI_MAX_ITEMS) s_items[s_count++] = s_steam_item;
+#endif
     }
     *items = s_items;
     return s_count;

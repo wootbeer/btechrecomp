@@ -60,8 +60,8 @@ namespace {
     // Chosen by the owner. An empty one is skipped (Steam shows its plain
     // placeholder there).
     const char* const kArtUrls[] = {
-        "", // cover (square or portrait)
-        "", // wide banner
+        "https://cdn2.steamgriddb.com/grid/5c3ac993e512cabfced4adbb5589d57d.jpg", // cover (square, 1024x1024)
+        "https://cdn2.steamgriddb.com/grid/74bda8d311e42985bbca3695e48e871b.png", // wide banner (920x430)
     };
     struct ArtPiece {
         const char* suffix;
@@ -277,14 +277,22 @@ namespace {
     // Downloads `url` (empty on failure).
     std::vector<uint8_t> download(const std::string& url) {
         std::error_code ec;
-        fs::path temp = fs::temp_directory_path(ec) / ("btech-art-" + std::to_string(std::hash<std::string>{}(url)));
+        fs::path tmp = fs::temp_directory_path(ec);
+        if (ec || tmp.empty()) {
+            return {};
+        }
+        fs::path temp = tmp / ("btech-art-" + std::to_string(std::hash<std::string>{}(url)));
 #if defined(_WIN32)
         std::wstring wide_url(url.begin(), url.end());
         if (URLDownloadToFileW(nullptr, wide_url.c_str(), temp.c_str(), 0, nullptr) != S_OK) {
             return {};
         }
 #else
-        std::string command = "curl -fsSL --max-time 30 -o '" + utf8(temp) + "' '" + url + "' >/dev/null 2>&1";
+        // The system's curl (or wget), without the AppImage's bundled
+        // libraries on its path. The URLs are this file's own constants.
+        std::string out = utf8(temp);
+        std::string command = "env -u LD_LIBRARY_PATH -u LD_PRELOAD sh -c \"curl -fsSL --max-time 30 -o '" + out + "' '" + url +
+                              "' || wget -q -T 30 -O '" + out + "' '" + url + "'\" >/dev/null 2>&1";
         if (std::system(command.c_str()) != 0) {
             return {};
         }
@@ -409,6 +417,12 @@ std::optional<btech_steam::Location> btech_steam::locate() {
         candidates.emplace_back(registered);
     }
     candidates.emplace_back(L"C:\\Program Files (x86)\\Steam");
+#elif defined(__ANDROID__)
+    // No Steam on Android.
+#elif defined(__APPLE__)
+    if (const char* home = std::getenv("HOME")) {
+        candidates.emplace_back(fs::path(home) / "Library/Application Support/Steam");
+    }
 #else
     if (const char* home = std::getenv("HOME")) {
         candidates.emplace_back(fs::path(home) / ".steam/steam");
@@ -445,6 +459,17 @@ bool btech_steam::started_from_steam() {
     return std::getenv("SteamGameId") != nullptr || std::getenv("SteamAppId") != nullptr;
 }
 
+bool btech_steam::in_game_mode() {
+#if defined(_WIN32)
+    return false;
+#else
+    // Steam Deck Game Mode (or any gamescope session Steam runs as the shell).
+    const char* desktop = std::getenv("XDG_CURRENT_DESKTOP");
+    return std::getenv("GAMESCOPE_WAYLAND_DISPLAY") != nullptr ||
+           (desktop != nullptr && std::strcmp(desktop, "gamescope") == 0);
+#endif
+}
+
 bool btech_steam::steam_running() {
 #if defined(_WIN32)
     DWORD pid = registry_dword(L"Software\\Valve\\Steam\\ActiveProcess", L"pid");
@@ -459,6 +484,11 @@ bool btech_steam::steam_running() {
     bool running = GetExitCodeProcess(process, &code) && code == STILL_ACTIVE;
     CloseHandle(process);
     return running;
+#elif defined(__APPLE__)
+    // No pid file on macOS; ask pgrep for Steam's main process.
+    return std::system("pgrep -x steam_osx >/dev/null 2>&1") == 0;
+#elif defined(__ANDROID__)
+    return false;
 #else
     const char* home = std::getenv("HOME");
     if (home == nullptr) {
@@ -663,6 +693,14 @@ namespace {
             return false;
         }
         bool was_running = btech_steam::steam_running();
+        if (was_running && (btech_steam::in_game_mode() || btech_steam::started_from_steam())) {
+            // Closing Steam here would end the Steam Deck's Game Mode session,
+            // or the session this game was started from.
+            set_message(btech_steam::in_game_mode()
+                            ? "Switch to Desktop Mode to add the game to Steam."
+                            : "Close the game, start it outside Steam, then add it.");
+            return false;
+        }
         if (was_running) {
             set_message("Closing Steam...");
             if (!btech_steam::close_steam_and_wait(20)) {
