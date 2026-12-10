@@ -1,0 +1,66 @@
+diff --git a/runner/main.c b/runner/main.c
+--- a/runner/main.c
++++ b/runner/main.c
+@@ -304,6 +304,7 @@
+  * See video/color_lut.h. */
+ #include "video/color_lut.h"
+ #include "screen_filter.h"   /* title-provided screen filters (btechrecomp) */
++#include "title_ui.h"        /* title-provided F1 menu rows, e.g. Cheats (btechrecomp) */
+ #include "video/genesis_dac.h"  /* authentic Genesis output-DAC color ladder */
+ static uint32_t s_present_storage[NATIVE_SCREEN_STRIDE * MAX_SCREEN_HEIGHT];
+ static uint32_t *s_present_buf = s_present_storage;
+@@ -388,6 +389,7 @@
+ };
+ static int runtime_ui_get(void *p, const RecompRuntimeUiItem *i, int *out) {
+     RuntimeUiContext *c = (RuntimeUiContext *)p;
++    if (title_ui_get(i->key,out)) return 1;
+     if (!strcmp(i->key, RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) *out = g_app_config.fullscreen;
+     else if (!strcmp(i->key, RECOMP_RUNTIME_UI_KEY_WINDOW_SCALE)) *out = g_app_config.window_scale;
+     else if (!strcmp(i->key, RECOMP_RUNTIME_UI_KEY_VIEW_MODE)) *out = c->view_mode;
+@@ -407,6 +409,7 @@
+ }
+ static int runtime_ui_set(void *p, const RecompRuntimeUiItem *i, int v) {
+     RuntimeUiContext *c = (RuntimeUiContext *)p;
++    { int accepted; if (title_ui_set(i->key,v,&accepted)) return accepted; }
+     if(!strcmp(i->key,"video.internal_resolution")) {
+         if(v<0||v>6)return 0;
+         g_app_config.internal_scale=s_hd_scales[v];return 1;
+@@ -462,6 +465,8 @@
+         fprintf(stderr,"[NOTE] Could not save runtime settings.ini\n");
+     if(!screen_filter_save(exe_relative("video-filters.ini")))
+         fprintf(stderr,"[NOTE] Could not save video-filters.ini\n");
++    if(!title_ui_save(exe_relative("cheats.ini")))
++        fprintf(stderr,"[NOTE] Could not save cheats.ini\n");
+ }
+ static int runtime_ui_action(void *p, const RecompRuntimeUiItem *i) {
+     RuntimeUiContext *c = (RuntimeUiContext *)p;
+@@ -2951,6 +2956,7 @@
+     char settings_ini[600], rom_cfg_path[600];
+     snprintf(settings_ini, sizeof settings_ini, "%s", exe_relative("settings.ini"));
+     screen_filter_load(exe_relative("video-filters.ini"));
++    title_ui_load(exe_relative("cheats.ini"));
+     /* rom.cfg is per-game (keyed by short_name) so multiple game exes sharing one
+      * output directory â€” the Sonic3AndKnucklesRecomp repo's 3 modes â€” each
+      * remember their own last ROM. settings.ini stays shared (one set of
+@@ -3479,7 +3485,7 @@
+             cfg.features &= ~RECOMP_RUNTIME_UI_STANDARD_VIEW_MODE;
+         }
+         {
+-            static RecompRuntimeUiItem items[10]; unsigned count=0;
++            static RecompRuntimeUiItem items[10+TITLE_UI_MAX_ITEMS]; unsigned count=0;
+             if (game_video_has_viewport(g_game_spec.video)) {
+                 memcpy(items,s_video_mod_items,sizeof s_video_mod_items); count=2;
+             }
+@@ -3491,6 +3497,12 @@
+             if (!g_game_spec.state_unavailable_reason || !g_game_spec.state_unavailable_reason()) {
+                 memcpy(items+count,s_quickstate_items,sizeof s_quickstate_items);count+=3;
+             }
++            {
++                const RecompRuntimeUiItem *title_items=NULL;
++                size_t n=title_ui_items(&title_items);
++                if(n>TITLE_UI_MAX_ITEMS)n=TITLE_UI_MAX_ITEMS;
++                memcpy(items+count,title_items,n*sizeof *title_items);count+=(unsigned)n;
++            }
+             cfg.extra_items=items;cfg.extra_item_count=count;
+         }
+         s_runtime_ui.ui = recomp_runtime_ui_create_standard(&cfg);

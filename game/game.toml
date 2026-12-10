@@ -10,3 +10,50 @@ intr_stack = 0xFFFFFFFC
 
 [functions]
 extra = [0x000200, 0x01FE54, 0x01FE62]
+
+# Cheats (src/cheats.c). Each Game Genie code that patches 68000 code is
+# rebuilt as hooks before and after the instruction it skips or changes.
+# A game_hook only runs title code before the instruction; it always
+# returns 0, so the original instruction still runs.
+[[widescreen_site]]   # AXYT-CA3Y infinite ammo: the BNE the code turns into BRA
+addr = 0x01E934
+kind = "game_hook"
+[[widescreen_site]]   # ... subq.w #1,(a0,d0.w): remember the ammo word
+addr = 0x01E936
+kind = "game_hook"
+[[widescreen_site]]   # ... and put it back
+addr = 0x01E93A
+kind = "game_hook"
+[[widescreen_site]]   # AX7T-AA7L infinite lives: subq.w #1,$FFCAC6
+addr = 0x00FBAA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00FBB0
+kind = "game_hook"
+[[widescreen_site]]   # AMZT-CA4Y: add.w d0,$1C0(a1)
+addr = 0x01EB54
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01EB58
+kind = "game_hook"
+[[widescreen_site]]   # AM0A-CA26: add.w d4,$1C0(a3)
+addr = 0x01EC1C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01EC20
+kind = "game_hook"
+[[widescreen_site]]   # ATGA-CA54: move.w #$FFFF,$1F6(a3)
+addr = 0x010C7A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x010C80
+kind = "game_hook"
+[[widescreen_site]]   # xx3T-AAHL start lives: after move.w #3,$FFCAC6
+addr = 0x00F3F0
+kind = "game_hook"
+[[widescreen_site]]   # xx3T-AAHW start mission: after move.w #1,$FFCB36
+addr = 0x00F3F8
+kind = "game_hook"
+[[widescreen_site]]   # AVGA-AAG0 mines everywhere: subi.w #$1E,d4
+addr = 0x004CD6
+kind = "game_hook"

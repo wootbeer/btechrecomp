@@ -7,6 +7,7 @@ This is an unofficial fan project. No game data is included; you need your own c
 ## Features
 
 - **Screen filters**: CRT, Scanlines, LCD, and Bloom (F1 menu → Video)
+- **Cheats**: the published Game Genie and Action Replay codes, plus your own in `cheats.txt` (F1 menu → Cheats; see [docs/CHEATS.md](docs/CHEATS.md))
 
 ## Supported ROM
 

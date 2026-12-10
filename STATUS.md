@@ -49,6 +49,17 @@ Screen filters like btgarecomp's: **CRT** (Timothy Lottes' crt-lottes, flat), **
 - Measured here at 1280x896 (4x), with 4 cores and 2 workers, including SDL's software texture copy: Scanlines/LCD ~2.5 ms, CRT ~4.7 ms, CRT+Bloom ~7 ms per frame.
 - The engine's release packager checks that submodules are clean. A patched engine checkout is not clean, so release packaging will need the patch upstreamed or a fork.
 
+## Round 5 — cheats (2026-12-10)
+
+An F1 menu **Cheats** section with the published Game Genie and Action Replay codes, saved to `cheats.ini`, plus your own codes in `cheats.txt`. See [docs/CHEATS.md](docs/CHEATS.md).
+
+- Game Genie codes on data (ammo limits, Danger overheating) patch the ROM image (`g_rom`) after reset.
+- Game Genie codes on 68000 code are rebuilt as `game_hook` sites in `game.toml` (14 sites). The hook before the skipped instruction saves the word it writes and the hook after puts it back, so the effect matches the real patch. Infinite ammo only skips the decrement on the path through the patched BNE ($1E934), as the real code does.
+- Action Replay codes write RAM every frame.
+- Runner change: `lib-patches/segagenesisrecomp/0002-title-menu.patch` lets the title add F1 menu rows (`src/title_ui.h`).
+- Checked headless against a baseline run: infinite ammo (no decrement while firing), starting lives 9 and 1, the ammo flag, the Action Replay writes, and the four starting-mission values (they load the desert, arctic, jungle and swamp missions). The damage, overheat, mines and infinite-lives hooks build and run but weren't triggered in the scripted run.
+- `C3BT-AA5A` patches $004360, which isn't a lives routine in this ROM; it is left out.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.

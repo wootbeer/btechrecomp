@@ -12,7 +12,7 @@
       "cover": "boxart.png",
       "sources": [
         "game/btech_spec.c",
-        "src/screen_filter.c"
+        "src/screen_filter.c", "src/cheats.c"
       ],
       "cartridge": {
         "crc32": "409E5D14",
