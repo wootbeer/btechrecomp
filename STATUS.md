@@ -36,6 +36,10 @@ Result: 564 functions (was 481). The same scripted session went from 100,300 int
 
 Decode those record formats before seeding them.
 
+## Round 3 — SDL3.dll staging on Windows (2026-12-10)
+
+Starting the exe outside a window with MSYS2 on PATH failed with "Failed loading SDL3 library." and then 0xc0000142. MSYS2's SDL2 package is now sdl2-compat: its `SDL2.dll` loads `SDL3.dll` at run time. The engine stages DLLs from the exe's imports, so it never copied `SDL3.dll`. `CMakeLists.txt` now copies `SDL3.dll` and its dependencies next to the exe whenever MinGW provides one. Not yet confirmed on Windows.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
