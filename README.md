@@ -48,6 +48,8 @@ Generated C goes in the build directory and is never committed. The ROM is read,
 |---|---|
 | `title.json` | Program identity, ROM checksums, sources |
 | `game/game.toml` | Recompiler configuration: function seeds, jump tables, RAM layout |
+| `game/btech_tables.toml` | Dispatch tables and callback seeds read from the disassembly |
+| `game/z80.json` | Z80 sound driver extraction recipe (statically recompiled) |
 | `game/btech_spec.c` | Game hooks (`g_game_spec`) |
 | `segagenesisrecomp/` | Pinned framework (submodule) |
 | `recomp-ui/` | Pinned launcher/menu UI (submodule) |

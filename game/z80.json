@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "rom_sha256": ["a70d7224609fb97f752515a177dcc8a4f9e5d9530b3011373b093eb613b64e4e"],
+  "images": [
+    {
+      "segments": [
+        { "kind": "raw", "offset": "0x0002C4", "size": "0x26", "destination": "0x0000" }
+      ]
+    },
+    {
+      "segments": [
+        { "kind": "raw", "offset": "0x0002C4", "size": "0x26", "destination": "0x0000" }
+      ],
+      "writes": [
+        { "destination": "0x0000", "bytes": "E9" }
+      ]
+    },
+    {
+      "segments": [
+        { "kind": "raw", "offset": "0x000484", "size": "0x1886", "destination": "0x0000" }
+      ]
+    },
+    {
+      "segments": [
+        { "kind": "raw", "offset": "0x000484", "size": "0x1886", "destination": "0x0000" }
+      ],
+      "writes": [
+        { "destination": "0x02B7", "bytes": "C9" }
+      ]
+    },
+    {
+      "segments": [
+        { "kind": "raw", "offset": "0x000484", "size": "0x1886", "destination": "0x0000" }
+      ],
+      "writes": [
+        { "destination": "0x02B7", "bytes": "D908" }
+      ]
+    }
+  ]
+}

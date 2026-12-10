@@ -87,10 +87,36 @@ See [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md).
 - **Add to Steam** (`src/steam_shortcut.cpp`, adapted from btgarecomp). It writes the shortcut into every account's `shortcuts.vdf`, with artwork from the player's own `steam_cover`/`steam_banner` files or from SteamGridDB addresses. No art ships in the repo. Tested against a scratch Steam folder: one entry, which is updated in place on a second run, valid binary VDF, and three grid pictures from local files. The SteamGridDB addresses (`kArtUrls`) are still empty.
 - The runner patch 0002 now also routes the portable data folder and the command line to the title (`title_data_dir`, `title_cli_arg`, `title_cli_apply`).
 
+## Round 9 — all fallbacks resolved; static Z80 sound driver (2026-12-10)
+
+**68000: 100% native.** The remaining floor-coverage entries were callback pointers in four structures, now decoded and seeded in `game/btech_tables.toml`:
+
+- **Table C**, `$0035CA`: effect handlers (index `$34(a0)`, dispatch at `$0035A4`).
+- **Table D**, `$01F03A`: 7 handlers (index `$58(a5)`, dispatch at `$01F01C`).
+- **Enemy callbacks** at struct fields `$BA`/`$BE`, called at `$01ED24`, `$01ED98` and `$01EE08`. They are filled by the init lists that `$00CEA0` interprets: (offset, value) pairs, where offset 1 includes a sub-list, a negative offset ends the list, and offsets ≥ `$A2` store a long. Every list in `$089E00`-`$08B400` was parsed; the `$BA`/`$BE` values are the 10 seeds.
+- **Mission records**: `$006F6A` and `$006F7E` hold the record pointers, and the chosen record is stored in `$FFFF4090`. Each record has callbacks at `+$42`/`+$46`/`+$4A`.
+
+Every seed was checked with a disassembler as a real code start. `$003420` and `$008E96` are bare `rts` no-op callbacks.
+
+Results:
+- 586 functions (was 564).
+- The five-mission scripted run on the old build found 13 top-level floor entries, all covered by the seeds.
+- On the new build, mission 1 for 8,351 frames: 0 floor runs, 0 dispatch/interior/unsafe misses.
+
+**Z80: 100% native.** `game/z80.json` is the engine's extraction recipe. It reads both uploaded programs straight from the unchanged ROM:
+
+- The boot Z80 initializer (`$0002C4`, `$26` bytes; copied by `moveq #$25` at `$00024E`), plus its self-written `jp (hl)` spin at `$0000`.
+- The sound driver, `$000484`-`$001D09` (`$1886` bytes, copied to Z80 `$0000` by `$001D98`), plus its two self-written variants at `$02B7` (`ret`, and `exx; ex af,af'`; the driver saves and restores the original `jr`).
+
+The build compiles 27,772 guarded instruction bodies with no unsupported candidates. The first build with only the driver image left 2.46M fallback steps at 9 PCs; with the variants it is 0.
+
+Checks:
+- **Native Z80 vs interpreted Z80, same 68000 code:** full WAV byte-identical over a scripted run into mission 1.
+- **Old 68000 build vs new:** RAM identical through the title, menus and briefing. RAM differs once the mission starts and the 13 callbacks stop going through the interpreter, because the interpreter and native code count cycles differently. The engine's all-interpreter LLE build differs from both HLE builds from the first dump, so it can't serve as a frame-exact reference. The mission plays normally (screenshot check).
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
-2. Find the dispatch tables behind the floor-coverage entries (likely the menu/screen state handlers) and declare them in `game.toml` as `[[jump_table]]` or discovery files.
-3. Reach actual mission gameplay and repeat the miss loop.
-4. Z80 static recompilation of the sound driver.
-5. Start a labeled disassembly (`docs/DISASSEMBLIES.md` in the framework) to name RAM and routines.
+2. Play through later missions by hand and watch `floor_coverage.toml` (should stay empty).
+3. ROM hack #4240 balance mods as options.
+4. Start a labeled disassembly (`docs/DISASSEMBLIES.md` in the framework) to name RAM and routines.

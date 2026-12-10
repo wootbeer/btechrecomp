@@ -23,4 +23,25 @@ extra = [
     0x00650E, 0x006646, 0x00666A, 0x006684, 0x0066A8, 0x0066CE,
     0x0066F2, 0x006844, 0x006882, 0x0069BE, 0x006D5A, 0x006D8A,
     0x006DFE,
+    # Table C: handler longs at $0035CA, one per effect type (stride 4, index $34(a0)).
+    # Dispatch at $0035A4: movea.l (a1,d0.w),a2; jsr (a2), a1 = $35CA, for the 32
+    # slots at $FFFF244E. Entry 0 and 8 are $006844 (already a seed via table B).
+    0x0037A6, 0x0041D2, 0x00403E, 0x003C0A, 0x0039BE, 0x003E30, 0x003EF8,
+    # Table D: 7 handler longs at $01F03A, index $58(a5).
+    # Dispatch at $01F01C: movea.l $1F03A(pc,d0.w),a0; jsr (a0).
+    0x01F752, 0x01F0CE, 0x01F420, 0x01F21C, 0x01F056, 0x01F5F0, 0x01F36A,
+    # Enemy callbacks: long fields $BA and $BE of the enemy structs (stride $140 from
+    # $FFFFD9D0), filled by the init lists that $00CEA0 reads (pairs of offset and value;
+    # offset 1 includes a sub-list, a negative offset ends it, offsets >= $A2 store a long).
+    # The lists are reached from the table at $08A004 and from the mission records;
+    # every list in $089E00-$08B400 was parsed. Called at $01ED24/$01EE08 ($BA) and
+    # $01ED98 ($BE). $003420 is a bare rts.
+    0x00338C, 0x0033A6, 0x0033D2, 0x0033FC, 0x003420,
+    0x00C91C, 0x00C970, 0x00C9BA, 0x00CA60, 0x00CACA,
+    # Mission records: $006F6A holds 5 record pointers (indexed by mission $FFFFCB36),
+    # $006F7E the alternate set used while $FFFFCA60 is set ($00F634); records are $5A
+    # bytes from $006F92 to $0071AD and the chosen one is stored in $FFFF4090.
+    # Callbacks at +$42 (jsr at $00F910), +$46 ($009398) and +$4A ($00FC56).
+    # $008E96 is a bare rts.
+    0x008E12, 0x008E30, 0x008E96,
 ]
