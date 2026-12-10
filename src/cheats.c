@@ -18,7 +18,7 @@
 #include <string.h>
 
 #include "genesis_runtime.h"
-#include "title_ui.h"
+#include "recomp_runtime_ui.h"
 #include "cheats.h"
 
 /* ------------------------------------------------------------------ */
@@ -212,20 +212,20 @@ static void load_custom_codes(const char *path) {
 /* ------------------------------------------------------------------ */
 /* Menu rows and cheats.ini                                             */
 
-size_t title_ui_items(const RecompRuntimeUiItem **items) { *items = s_items; return CH_COUNT; }
+size_t cheats_ui_items(const RecompRuntimeUiItem **items) { *items = s_items; return CH_COUNT; }
 
 static int find_key(const char *key) {
     for (int i = 0; i < CH_COUNT; ++i) if (!strcmp(key, s_items[i].key)) return i;
     return -1;
 }
 
-int title_ui_get(const char *key, int *out) {
+int cheats_ui_get(const char *key, int *out) {
     int i = find_key(key);
     if (i < 0) return 0;
     *out = s_value[i]; return 1;
 }
 
-int title_ui_set(const char *key, int v, int *accepted) {
+int cheats_ui_set(const char *key, int v, int *accepted) {
     int i = find_key(key);
     if (i < 0) return 0;
     *accepted = v >= s_items[i].minimum && v <= s_items[i].maximum;
@@ -237,7 +237,7 @@ static char s_txt_path[600];
 /* Re-read cheats.txt when its row is switched on. */
 static int s_custom_loaded_for;
 
-void title_ui_load(const char *path) {
+void cheats_ui_load(const char *path) {
     init_rom_patches();
     FILE *f = fopen(path, "r");
     if (f) {
@@ -258,7 +258,7 @@ void title_ui_load(const char *path) {
     if (s_value[CH_CUSTOM]) { load_custom_codes(s_txt_path); s_custom_loaded_for = 1; }
 }
 
-int title_ui_save(const char *path) {
+int cheats_ui_save(const char *path) {
     FILE *f = fopen(path, "w");
     if (!f) return 0;
     fprintf(f, "# BattleTech cheats (F1 > Cheats). 0 = off.\n");

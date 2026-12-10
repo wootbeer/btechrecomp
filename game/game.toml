@@ -57,3 +57,11 @@ kind = "game_hook"
 [[widescreen_site]]   # AVGA-AAG0 mines everywhere: subi.w #$1E,d4
 addr = 0x004CD6
 kind = "game_hook"
+
+# Modern controls (src/controls.c).
+[[widescreen_site]]   # bsr $1DF3E: the torso turns toward $20A; aim sets it first
+addr = 0x01D908
+kind = "game_hook"
+[[widescreen_site]]   # andi.w #$F0,d5: with B held the legs use $222; aim stores the d-pad there
+addr = 0x00DC16
+kind = "game_hook"

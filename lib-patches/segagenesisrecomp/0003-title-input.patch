@@ -1,0 +1,21 @@
+diff --git a/runner/input_map.c b/runner/input_map.c
+index 68d0c8a..99667a5 100644
+--- a/runner/input_map.c
++++ b/runner/input_map.c
+@@ -6,6 +6,7 @@
+ 
+ #include <SDL2/SDL.h>
+ #include <string.h>
++#include "title_ui.h"   /* title_input_filter (btechrecomp) */
+ 
+ InputMap g_input_map;
+ static int s_gameplay_blocked;
+@@ -124,7 +125,7 @@ uint16_t input_current_mask(int player)
+     uint16_t m = 0;
+     if (pi->device & INPUT_DEV_KEYBOARD) m |= input_map_key_mask(player);
+     if (pi->device & INPUT_DEV_GAMEPAD)  m |= gamepad_player_mask(player);
+-    return m;
++    return title_input_filter(player, m);
+ }
+ 
+ cc_bool input_player_enabled(int player)

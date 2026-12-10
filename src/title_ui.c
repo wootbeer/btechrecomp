@@ -1,0 +1,59 @@
+/* Joins the title's F1 menu rows (Controls, Cheats) for runner/main.c. */
+#include <stdio.h>
+#include <string.h>
+
+#include "title_ui.h"
+#include "cheats.h"
+#include "controls.h"
+
+static RecompRuntimeUiItem s_items[TITLE_UI_MAX_ITEMS];
+static size_t s_count;
+
+size_t title_ui_items(const RecompRuntimeUiItem **items)
+{
+    if (!s_count) {
+        const RecompRuntimeUiItem *part;
+        size_t n = controls_ui_items(&part);
+        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
+        n = cheats_ui_items(&part);
+        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
+    }
+    *items = s_items;
+    return s_count;
+}
+
+int title_ui_get(const char *key, int *out)
+{
+    return controls_ui_get(key, out) || cheats_ui_get(key, out);
+}
+
+int title_ui_set(const char *key, int v, int *accepted)
+{
+    return controls_ui_set(key, v, accepted) || cheats_ui_set(key, v, accepted);
+}
+
+/* `path` is cheats.ini next to the exe; controls.ini sits beside it. */
+static void sibling(char *out, size_t size, const char *path, const char *name)
+{
+    snprintf(out, size, "%s", path);
+    char *slash = strrchr(out, '/'), *bslash = strrchr(out, '\\');
+    char *end = slash > bslash ? slash : bslash;
+    size_t at = end ? (size_t)(end + 1 - out) : 0;
+    snprintf(out + at, size - at, "%s", name);
+}
+
+void title_ui_load(const char *path)
+{
+    char controls[700];
+    sibling(controls, sizeof controls, path, "controls.ini");
+    controls_ui_load(controls);
+    cheats_ui_load(path);
+}
+
+int title_ui_save(const char *path)
+{
+    char controls[700];
+    sibling(controls, sizeof controls, path, "controls.ini");
+    int ok = controls_ui_save(controls);
+    return cheats_ui_save(path) && ok;
+}

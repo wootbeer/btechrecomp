@@ -60,6 +60,16 @@ An F1 menu **Cheats** section with the published Game Genie and Action Replay co
 - Checked headless against a baseline run: infinite ammo (no decrement while firing), starting lives 9 and 1, the ammo flag, the Action Replay writes, and the four starting-mission values (they load the desert, arctic, jungle and swamp missions). The damage, overheat, mines and infinite-lives hooks build and run but weren't triggered in the scripted run.
 - `C3BT-AA5A` patches $004360, which isn't a lives routine in this ROM; it is left out.
 
+## Round 6 — modern controls (2026-12-10)
+
+Dual-stick and mouse + WASD options in the F1 menu under Controls (`controls.ini`). See [docs/CONTROLS.md](docs/CONTROLS.md).
+
+- Reverse engineering: the player struct is at `$FFD264` (a3; the second mech's struct is `$FFD4DA`). `+$112` is the 8-way leg direction, `+$208` the torso angle, `+$20A` its target, `+$174` the turn rate, `+$222` the stored d-pad used while B is held. `$D4B8` runs the legs, `$1D896` the torso aim, `$1DF3E` turns the torso. The camera is `$FFCA86`/`$FFCA88`, and world pixels are 1:1 on screen; game angles are atan2(dx, 2*dy).
+- Hooks at `$1D908` (set the torso target) and `$DC16` (legs follow the d-pad while aiming).
+- Runner change: `lib-patches/segagenesisrecomp/0003-title-input.patch` routes player input through `title_input_filter`, so the title can add WASD and mouse buttons.
+- `src/title_ui.c` joins the Controls and Cheats menu rows.
+- Checked under Xvfb with xdotool: with the cursor down-left the torso target matched the angle computed from the camera and position; holding S with the cursor up-right walked the legs down while the torso stayed aimed up-right. The right-stick read itself isn't tested here (no controller in the container); it uses the same aiming path.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
