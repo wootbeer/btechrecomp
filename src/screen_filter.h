@@ -3,7 +3,7 @@
  * The engine's SDL renderer has no custom shaders, so these run on the CPU at
  * an integer multiple of the game's resolution (sized to the window, 2x-5x)
  * and the result is drawn with linear scaling. The engine calls in from its
- * present path and F1 menu (lib-patches/segagenesisrecomp/).
+ * present path and Esc menu (lib-patches/segagenesisrecomp/).
  */
 #pragma once
 

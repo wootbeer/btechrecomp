@@ -1,10 +1,11 @@
-/* Joins the title's F1 menu rows (Controls, Cheats) for runner/main.c. */
+/* Joins the title's Esc menu rows (Controls, Cheats) for runner/main.c. */
 #include <stdio.h>
 #include <string.h>
 
 #include "title_ui.h"
 #include "cheats.h"
 #include "controls.h"
+#include "input_ui.h"
 
 static RecompRuntimeUiItem s_items[TITLE_UI_MAX_ITEMS];
 static size_t s_count;
@@ -15,6 +16,8 @@ size_t title_ui_items(const RecompRuntimeUiItem **items)
         const RecompRuntimeUiItem *part;
         size_t n = controls_ui_items(&part);
         for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
+        n = input_ui_items(&part);
+        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
         n = cheats_ui_items(&part);
         for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
     }
@@ -24,12 +27,23 @@ size_t title_ui_items(const RecompRuntimeUiItem **items)
 
 int title_ui_get(const char *key, int *out)
 {
-    return controls_ui_get(key, out) || cheats_ui_get(key, out);
+    return controls_ui_get(key, out) || input_ui_get(key, out) || cheats_ui_get(key, out);
+}
+
+int title_ui_action(const char *key)
+{
+    return input_ui_action(key);
+}
+
+int title_ui_event(const union SDL_Event *ev, RecompRuntimeUi *ui)
+{
+    return input_ui_event(ev, ui);
 }
 
 int title_ui_set(const char *key, int v, int *accepted)
 {
-    return controls_ui_set(key, v, accepted) || cheats_ui_set(key, v, accepted);
+    return controls_ui_set(key, v, accepted) || input_ui_set(key, v, accepted) ||
+           cheats_ui_set(key, v, accepted);
 }
 
 /* `path` is cheats.ini next to the exe; controls.ini sits beside it. */
@@ -47,6 +61,9 @@ void title_ui_load(const char *path)
     char controls[700];
     sibling(controls, sizeof controls, path, "controls.ini");
     controls_ui_load(controls);
+    char settings[700];
+    sibling(settings, sizeof settings, path, "settings.ini");
+    input_ui_set_settings_path(settings);
     cheats_ui_load(path);
 }
 

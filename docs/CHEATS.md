@@ -1,6 +1,6 @@
 # Cheats
 
-Open the F1 menu and go to **Cheats**. Settings are saved in `cheats.ini` next
+Open the Esc menu and go to **Cheats**. Settings are saved in `cheats.ini` next
 to the game.
 
 ## Built-in codes

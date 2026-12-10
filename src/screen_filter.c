@@ -52,7 +52,7 @@ int screen_filter_save(const char *path)
 {
     FILE *f = fopen(path, "w");
     if (!f) return 0;
-    fprintf(f, "# Screen filters (F1 menu, Video). 0 off, 1 CRT, 2 Scanlines, 3 LCD.\n");
+    fprintf(f, "# Screen filters (Esc menu, Video). 0 off, 1 CRT, 2 Scanlines, 3 LCD.\n");
     fprintf(f, "screen_filter = %d\n", s_mode);
     fprintf(f, "bloom = %d\n", s_bloom);
     return fclose(f) == 0;

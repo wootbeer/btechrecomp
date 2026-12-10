@@ -1,5 +1,5 @@
 /* Cheats for BattleTech (USA): the published Game Genie and Action Replay
- * codes, rebuilt for the recompiled game, with an F1 menu section.
+ * codes, rebuilt for the recompiled game, with an Esc menu section.
  *
  * A Game Genie patches ROM bytes. Bytes in the data area (tables, maps)
  * still work that way here: we patch the runner's ROM image, g_rom. Bytes
@@ -261,7 +261,7 @@ void cheats_ui_load(const char *path) {
 int cheats_ui_save(const char *path) {
     FILE *f = fopen(path, "w");
     if (!f) return 0;
-    fprintf(f, "# BattleTech cheats (F1 > Cheats). 0 = off.\n");
+    fprintf(f, "# BattleTech cheats (Esc > Cheats). 0 = off.\n");
     for (int i = 0; i < CH_COUNT; ++i) fprintf(f, "%s = %d\n", s_items[i].key, s_value[i]);
     return fclose(f) == 0;
 }

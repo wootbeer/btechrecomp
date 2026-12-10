@@ -97,7 +97,7 @@ int controls_ui_save(const char *path)
 {
     FILE *f = fopen(path, "w");
     if (!f) return 0;
-    fprintf(f, "# BattleTech controls (F1 > Controls). 0 = off.\n");
+    fprintf(f, "# BattleTech controls (Esc > Controls). 0 = off.\n");
     for (int i = 0; i < CT_COUNT; ++i) fprintf(f, "%s = %d\n", s_items[i].key, s_value[i]);
     return fclose(f) == 0;
 }

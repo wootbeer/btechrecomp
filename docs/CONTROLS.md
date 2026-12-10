@@ -4,7 +4,7 @@ The original controls still work: the d-pad (or left stick) walks the mech.
 The torso turns toward the walking direction first, then the legs follow.
 Holding B keeps the legs walking the same way while the d-pad aims the torso.
 
-Two modern options are in the F1 menu under **Controls** (saved to `controls.ini`):
+Two modern options are in the Esc menu under **Controls** (saved to `controls.ini`):
 
 | Option | Default | What it does |
 |---|---|---|
@@ -12,6 +12,28 @@ Two modern options are in the F1 menu under **Controls** (saved to `controls.ini
 | Mouse and WASD | Off | WASD walks the legs, the mouse cursor aims the torso. Left / right / middle click are A / B / C. The cursor becomes a crosshair. |
 
 The keyboard and pad bindings from the launcher still apply as well.
+
+## Rebinding in game
+
+Press **Esc** in game for the menu, then **Input**:
+
+| Row | What it does |
+|---|---|
+| Player 1 uses | None, keyboard, gamepad, or both |
+| Controller type | 3-button or 6-button Genesis pad (BattleTech uses 3-button) |
+| Stick deadzone | How far the left stick moves before it counts |
+| Keyboard keys | One row per Genesis button. Select it, then press the key. Esc cancels, Backspace clears. |
+| Gamepad buttons | The same for the pad: press a button, or push a stick or trigger. |
+| Reset player 1 controls | Back to the defaults |
+
+Changes take effect at once and are saved to `settings.ini`, the same file
+the launcher uses, so the launcher shows them too.
+
+With the menu open, the pad's d-pad moves, A selects and B or Start goes back.
+The menu itself opens with Esc on the keyboard.
+
+**Video** also has **Integer scaling** and **Skip the launcher** (start with
+`--launcher` to get the launcher back).
 
 Notes:
 

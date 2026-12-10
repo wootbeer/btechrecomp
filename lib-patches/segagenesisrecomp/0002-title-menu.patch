@@ -25,7 +25,7 @@ diff --git a/runner/main.c b/runner/main.c
      if(!strcmp(i->key,"video.internal_resolution")) {
          if(v<0||v>6)return 0;
          g_app_config.internal_scale=s_hd_scales[v];return 1;
-@@ -462,6 +465,8 @@
+@@ -462,10 +465,13 @@
          fprintf(stderr,"[NOTE] Could not save runtime settings.ini\n");
      if(!screen_filter_save(exe_relative("video-filters.ini")))
          fprintf(stderr,"[NOTE] Could not save video-filters.ini\n");
@@ -34,7 +34,12 @@ diff --git a/runner/main.c b/runner/main.c
  }
  static int runtime_ui_action(void *p, const RecompRuntimeUiItem *i) {
      RuntimeUiContext *c = (RuntimeUiContext *)p;
-@@ -2951,6 +2956,7 @@
+     if (!strcmp(i->key, RECOMP_RUNTIME_UI_KEY_RESUME)) { recomp_runtime_ui_close(c->ui); return 1; }
++    if (title_ui_action(i->key)) return 1;
+     if (g_game_spec.state_size && (!strcmp(i->key,"states.save") || !strcmp(i->key,"states.load"))) {
+         char path[32]; snprintf(path,sizeof path,"native_save_%d.bin",s_quickstate_slot);
+         int ok=!strcmp(i->key,"states.save")?runner_save_state_file(path):runner_load_state_file(path);
+@@ -2951,6 +2957,7 @@
      char settings_ini[600], rom_cfg_path[600];
      snprintf(settings_ini, sizeof settings_ini, "%s", exe_relative("settings.ini"));
      screen_filter_load(exe_relative("video-filters.ini"));
@@ -42,7 +47,7 @@ diff --git a/runner/main.c b/runner/main.c
      /* rom.cfg is per-game (keyed by short_name) so multiple game exes sharing one
       * output directory â€” the Sonic3AndKnucklesRecomp repo's 3 modes â€” each
       * remember their own last ROM. settings.ini stays shared (one set of
-@@ -3479,7 +3485,7 @@
+@@ -3479,7 +3486,7 @@
              cfg.features &= ~RECOMP_RUNTIME_UI_STANDARD_VIEW_MODE;
          }
          {
@@ -51,7 +56,7 @@ diff --git a/runner/main.c b/runner/main.c
              if (game_video_has_viewport(g_game_spec.video)) {
                  memcpy(items,s_video_mod_items,sizeof s_video_mod_items); count=2;
              }
-@@ -3491,6 +3497,12 @@
+@@ -3491,6 +3498,12 @@
              if (!g_game_spec.state_unavailable_reason || !g_game_spec.state_unavailable_reason()) {
                  memcpy(items+count,s_quickstate_items,sizeof s_quickstate_items);count+=3;
              }
@@ -64,3 +69,13 @@ diff --git a/runner/main.c b/runner/main.c
              cfg.extra_items=items;cfg.extra_item_count=count;
          }
          s_runtime_ui.ui = recomp_runtime_ui_create_standard(&cfg);
+@@ -3915,6 +3928,9 @@
+                 SDL_DestroyTexture(s_load_hold_texture);s_load_hold_texture=NULL;
+             }
+             load_hold_event(&ev, window);
++#if RECOMP_LAUNCHER
++            if (title_ui_event(&ev, s_runtime_ui.ui)) continue;
++#endif
+ #if RECOMP_LAUNCHER && defined(RECOMP_RUNTIME_UI_HAS_POINTER)
+             if (runtime_ui_pointer_event(renderer,&ev,s_screen_width==256?320:s_screen_width,s_screen_height)) continue;
+ #endif
