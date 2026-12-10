@@ -23,6 +23,10 @@ int title_ui_action(const char *key);
 union SDL_Event;
 int title_ui_event(const union SDL_Event *ev, RecompRuntimeUi *ui);
 
+/* Portable mode (src/portable.c): fill `out` (with a trailing separator) and
+ * return 1 to keep settings and saves there instead of `exe_dir`. */
+int title_data_dir(const char *exe_dir, char *out, size_t size);
+
 /* Settings files next to the exe (`path` is cheats.ini; controls.ini sits beside it). */
 void title_ui_load(const char *path);
 int title_ui_save(const char *path);
