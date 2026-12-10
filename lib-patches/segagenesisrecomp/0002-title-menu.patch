@@ -49,7 +49,18 @@ diff --git a/runner/main.c b/runner/main.c
  #if defined(__ANDROID__)
      genesis_android_set_gameplay(0);
      SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
-@@ -2951,6 +2960,7 @@
+@@ -2890,6 +2899,10 @@
+             }
+             custom_video_cli = argv[++i];
+             s_custom_video_cli = custom_video_cli;
++        } else if (strcmp(argv[i], "--rom") == 0 && i + 1 < argc) {
++            rom_path = argv[++i];   /* btechrecomp */
++        } else if (title_cli_arg(argc, argv, &i)) {
++            /* a title setting or command (btechrecomp, src/cli.c) */
+         } else if (argv[i][0] != '-') {
+             rom_path = argv[i];
+         }
+@@ -2951,6 +2964,7 @@
      char settings_ini[600], rom_cfg_path[600];
      snprintf(settings_ini, sizeof settings_ini, "%s", exe_relative("settings.ini"));
      screen_filter_load(exe_relative("video-filters.ini"));
@@ -57,7 +68,27 @@ diff --git a/runner/main.c b/runner/main.c
      /* rom.cfg is per-game (keyed by short_name) so multiple game exes sharing one
       * output directory â€” the Sonic3AndKnucklesRecomp repo's 3 modes â€” each
       * remember their own last ROM. settings.ini stays shared (one set of
-@@ -3479,7 +3489,7 @@
+@@ -2968,6 +2982,10 @@
+     app_config_load(settings_ini);   /* also seeds g_input_map controller bindings */
+     genesis_preloaded_mod_initialize(settings_ini,g_game_spec.short_name);
+     if (g_game_spec.load_settings) g_game_spec.load_settings(settings_ini);
++    {   /* Command-line settings and commands (btechrecomp, src/cli.c). */
++        int cli_exit = title_cli_apply(exe_relative("cheats.ini"));
++        if (cli_exit >= 0) return cli_exit;
++    }
+ #if GENESIS_HAS_RECOMP_NET
+     /* Offers Mods > Diagnostics > Online diagnostics and, when it is on,
+      * starts the file now (before the launcher and lobby run). */
+@@ -3050,7 +3068,7 @@
+         if (force_launcher || (!positional_rom && !automation)) {
+             static char cached_rom[600];
+             int booted_cached = 0;
+-            if (g_app_config.skip_launcher && !force_launcher &&
++            if ((g_app_config.skip_launcher || title_cli_play()) && !force_launcher &&
+                 rom_cfg_read(rom_cfg_path, cached_rom, sizeof cached_rom)) {
+                 FILE *probe = fopen(cached_rom, "rb");
+                 if (probe) { fclose(probe); rom_path = cached_rom; booted_cached = 1; }
+@@ -3479,7 +3497,7 @@
              cfg.features &= ~RECOMP_RUNTIME_UI_STANDARD_VIEW_MODE;
          }
          {
@@ -66,7 +97,7 @@ diff --git a/runner/main.c b/runner/main.c
              if (game_video_has_viewport(g_game_spec.video)) {
                  memcpy(items,s_video_mod_items,sizeof s_video_mod_items); count=2;
              }
-@@ -3491,6 +3501,12 @@
+@@ -3491,6 +3509,12 @@
              if (!g_game_spec.state_unavailable_reason || !g_game_spec.state_unavailable_reason()) {
                  memcpy(items+count,s_quickstate_items,sizeof s_quickstate_items);count+=3;
              }
@@ -79,7 +110,7 @@ diff --git a/runner/main.c b/runner/main.c
              cfg.extra_items=items;cfg.extra_item_count=count;
          }
          s_runtime_ui.ui = recomp_runtime_ui_create_standard(&cfg);
-@@ -3915,6 +3931,9 @@
+@@ -3915,6 +3939,9 @@
                  SDL_DestroyTexture(s_load_hold_texture);s_load_hold_texture=NULL;
              }
              load_hold_event(&ev, window);

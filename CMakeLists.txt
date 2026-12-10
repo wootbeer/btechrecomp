@@ -8,6 +8,10 @@ genesisrecomp_add_title(MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/title.json")
 
 # Screen filters run on the CPU every frame: keep them fast in quick builds too
 # (the last -O wins; this file's loops are written to vectorize).
+# Add to Steam downloads its artwork with urlmon on Windows.
+if(WIN32)
+    target_link_libraries(BattleTechRecomp PRIVATE urlmon)
+endif()
 set_source_files_properties(src/screen_filter.c TARGET_DIRECTORY BattleTechRecomp
     PROPERTIES COMPILE_OPTIONS "-O3")
 

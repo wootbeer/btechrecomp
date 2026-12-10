@@ -6,9 +6,26 @@
 #include "cheats.h"
 #include "controls.h"
 #include "input_ui.h"
+#include "steam.h"
 
 static RecompRuntimeUiItem s_items[TITLE_UI_MAX_ITEMS];
 static size_t s_count;
+
+/* System > Add to Steam; its label shows how it went. */
+static char s_steam_label[160] = "Add to Steam";
+static const RecompRuntimeUiItem s_steam_item = {"steam.add", "System", s_steam_label,
+    "Add this copy of the game to your Steam library, with artwork from SteamGridDB. "
+    "Steam closes while it is changed and opens again afterwards.",
+    RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
+
+/* Called while the menu is drawn: the label follows the background job. */
+static void refresh_steam_label(void)
+{
+    char message[140];
+    int state = btech_steam_status(message, sizeof message);
+    if (state == BTECH_STEAM_IDLE) snprintf(s_steam_label, sizeof s_steam_label, "Add to Steam");
+    else snprintf(s_steam_label, sizeof s_steam_label, "Add to Steam: %s", message);
+}
 
 size_t title_ui_items(const RecompRuntimeUiItem **items)
 {
@@ -20,6 +37,7 @@ size_t title_ui_items(const RecompRuntimeUiItem **items)
         for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
         n = cheats_ui_items(&part);
         for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
+        if (s_count < TITLE_UI_MAX_ITEMS) s_items[s_count++] = s_steam_item;
     }
     *items = s_items;
     return s_count;
@@ -27,16 +45,23 @@ size_t title_ui_items(const RecompRuntimeUiItem **items)
 
 int title_ui_get(const char *key, int *out)
 {
+    refresh_steam_label();   /* rows are read while the menu is drawn */
     return controls_ui_get(key, out) || input_ui_get(key, out) || cheats_ui_get(key, out);
 }
 
 int title_ui_action(const char *key)
 {
+    if (!strcmp(key, "steam.add")) {
+        btech_steam_start();
+        refresh_steam_label();
+        return 1;
+    }
     return input_ui_action(key);
 }
 
 int title_ui_event(const union SDL_Event *ev, RecompRuntimeUi *ui)
 {
+    refresh_steam_label();
     return input_ui_event(ev, ui);
 }
 

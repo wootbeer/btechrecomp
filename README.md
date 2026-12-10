@@ -52,7 +52,7 @@ Generated C goes in the build directory and is never committed. The ROM is read,
 | `segagenesisrecomp/` | Pinned framework (submodule) |
 | `recomp-ui/` | Pinned launcher/menu UI (submodule) |
 
-See [STATUS.md](STATUS.md) for progress and [docs/MOD_IDEAS.md](docs/MOD_IDEAS.md) for planned optional features.
+See [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md) for command-line options, portable mode and Add to Steam, and [STATUS.md](STATUS.md) for progress and [docs/MOD_IDEAS.md](docs/MOD_IDEAS.md) for planned optional features.
 
 ## License
 

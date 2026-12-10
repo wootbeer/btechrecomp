@@ -27,6 +27,14 @@ int title_ui_event(const union SDL_Event *ev, RecompRuntimeUi *ui);
  * return 1 to keep settings and saves there instead of `exe_dir`. */
 int title_data_dir(const char *exe_dir, char *out, size_t size);
 
+/* Command line (src/cli.c). title_cli_arg: 1 when argv[*index] (and maybe
+ * the next) was taken. title_cli_apply runs after the settings load: -1 to
+ * go on, otherwise the exit code (--help, --list-settings, --add-to-steam).
+ * title_cli_play: --play, boot the last ROM without the launcher. */
+int title_cli_arg(int argc, char **argv, int *index);
+int title_cli_apply(const char *cheats_ini);
+int title_cli_play(void);
+
 /* Settings files next to the exe (`path` is cheats.ini; controls.ini sits beside it). */
 void title_ui_load(const char *path);
 int title_ui_save(const char *path);

@@ -78,6 +78,15 @@ The in-game menu opens with Esc (F1-F9 pick save-state slots). It now has an **I
 - The menu saves only on value changes, so a finished rebind saves `settings.ini` itself (`app_config_save`).
 - Tested under Xvfb: the Input section and Keyboard keys page show, rebinding A to J updates the row and settings.ini. Pad navigation and pad rebinding aren't tested here (no controller).
 
+## Round 8 — portable mode, command line, Add to Steam (2026-12-10)
+
+See [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md).
+
+- **Portable by default** (`src/portable.c`). With `portable.txt` in the game's folder, settings and saves stay in the game's folder. The first run writes `portable.txt` unless a profile folder already exists. Without `portable.txt`, they go to `%LOCALAPPDATA%\btechrecomp` or `~/.config/btechrecomp`. Tested both ways with a scratch HOME.
+- **Command line** (`src/cli.c`). `--<id>=<value>` works for every runner setting, every Esc-menu row and every player-1 binding. Also `--rom`, `--play`, `--fullscreen`/`--windowed`, `--list-settings` and `--add-to-steam`. Tested: choice names and numbers, out-of-range values (rejected), unknown options (warned), bindings saved to settings.ini.
+- **Add to Steam** (`src/steam_shortcut.cpp`, adapted from btgarecomp). It writes the shortcut into every account's `shortcuts.vdf`, with artwork from the player's own `steam_cover`/`steam_banner` files or from SteamGridDB addresses. No art ships in the repo. Tested against a scratch Steam folder: one entry, which is updated in place on a second run, valid binary VDF, and three grid pictures from local files. The SteamGridDB addresses (`kArtUrls`) are still empty.
+- The runner patch 0002 now also routes the portable data folder and the command line to the title (`title_data_dir`, `title_cli_arg`, `title_cli_apply`).
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
