@@ -114,6 +114,38 @@ Checks:
 - **Native Z80 vs interpreted Z80, same 68000 code:** full WAV byte-identical over a scripted run into mission 1.
 - **Old 68000 build vs new:** RAM identical through the title, menus and briefing. RAM differs once the mission starts and the 13 callbacks stop going through the interpreter, because the interpreter and native code count cycles differently. The engine's all-interpreter LLE build differs from both HLE builds from the first dump, so it can't serve as a frame-exact reference. The mission plays normally (screenshot check).
 
+## Round 10 — logs, Steam Deck, Android, and a bug review (2026-12-10)
+
+- **Logs** are in `logs/` in the game folder: `btech-console.log` (all console output), `last_error.log` (crash; it was relative to the working directory) and the feedback replay. They fall back to the settings folder when the game's folder can't be written.
+- **Steam Deck:** the first run starts borderless fullscreen (`SteamDeck=1`). Add to Steam refuses to close Steam in Game Mode (gamescope) or when the game was started from Steam. Art downloads run the system curl/wget without the AppImage's bundled library path. A Deck needs a glibc at least as new as the build host's; see `docs/COMMAND_LINE.md`. Not tested on a real Deck.
+- **Android:** no `portable.txt`; logs go in the app folder; no Add to Steam row. The CPU screen filters need no GL. Only a syntax check with `__ANDROID__` (no NDK here).
+- **macOS:** Add to Steam looks in `~/Library/Application Support/Steam`.
+- **Windows non-ASCII paths:** already covered by recomp-ui's UTF-8 code-page manifest on the exe (Windows 10 1903+).
+
+A review of every title-added file found these, all fixed:
+
+- **Add to Steam**
+  - Flatpak Steam's pid wasn't checked, so the shortcut could be written while Steam ran and then lost. It now checks both pid files and that the pid is still Steam.
+  - The worker thread was detached; quitting mid-job could skip reopening Steam or crash at exit. It is now joined at exit, with state that is never destroyed.
+  - Re-adding wiped the player's launch options and collections. Now only the fields that identify this copy are updated, and a new entry gets a key past the highest existing one.
+  - An odd TMPDIR quote no longer breaks the download.
+- **cheats.txt**
+  - A ROM code could stay applied after "Codes from cheats.txt" was turned off, because reloading forgot the patches already applied. Fixed.
+  - Parsing: a UTF-8 BOM is skipped, over-long lines are dropped, and text after the 8th Game Genie letter is rejected.
+- **Esc menu Input rows** showed default bindings when built before settings.ini loaded; they are now refreshed while the menu draws.
+- **Gamepad rebinding with only a pad** (Steam Deck): a pad button cancels a key capture, and a pad capture cancels itself after 5 seconds.
+- **Mouse and stick aim**
+  - Mouse + WASD's crosshair now shows from the first frame.
+  - The right stick reads only player 1's own pad, via the runner's new `gamepad_player_instance` in patch 0003.
+  - Mouse aim allows for a wider (widescreen) canvas.
+- **Command line**
+  - A number picks the choice it names ("3" lives) before a position.
+  - An empty value is rejected.
+  - A ROM path after a bare switch is no longer taken as its value.
+  - `-h` works.
+- **Saves:** cheats.ini, controls.ini and video-filters.ini are written to a `.tmp` file and renamed over the old one (`src/save_file.h`).
+- **Portable mode:** an AppImage now honours `portable.txt` next to the `.AppImage` file. Only Flatpak is treated as read-only.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.

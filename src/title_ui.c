@@ -48,6 +48,7 @@ size_t title_ui_items(const RecompRuntimeUiItem **items)
 int title_ui_get(const char *key, int *out)
 {
     refresh_steam_label();   /* rows are read while the menu is drawn */
+    input_ui_refresh();
     return controls_ui_get(key, out) || input_ui_get(key, out) || cheats_ui_get(key, out);
 }
 

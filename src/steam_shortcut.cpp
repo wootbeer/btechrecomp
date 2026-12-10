@@ -11,6 +11,7 @@
 #include "steam.h"
 
 #include <algorithm>
+#include <cctype>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -278,9 +279,15 @@ namespace {
     std::vector<uint8_t> download(const std::string& url) {
         std::error_code ec;
         fs::path tmp = fs::temp_directory_path(ec);
+#if defined(_WIN32)
         if (ec || tmp.empty()) {
             return {};
         }
+#else
+        if (ec || tmp.empty() || utf8(tmp).find('\'') != std::string::npos) {
+            tmp = "/tmp";   // the shell command quotes paths with '...'
+        }
+#endif
         fs::path temp = tmp / ("btech-art-" + std::to_string(std::hash<std::string>{}(url)));
 #if defined(_WIN32)
         std::wstring wide_url(url.begin(), url.end());
@@ -494,12 +501,21 @@ bool btech_steam::steam_running() {
     if (home == nullptr) {
         return false;
     }
-    std::ifstream pid_file(fs::path(home) / ".steam/steam.pid");
-    long pid = 0;
-    if (!(pid_file >> pid) || pid <= 0) {
-        return false;
+    // Native Steam and Flatpak Steam keep their pid in different places. A
+    // pid counts only while that process is still Steam (pids get reused).
+    for (const char* rel : { ".steam/steam.pid", ".var/app/com.valvesoftware.Steam/.steam/steam.pid" }) {
+        std::ifstream pid_file(fs::path(home) / rel);
+        long pid = 0;
+        if (!(pid_file >> pid) || pid <= 0 || kill((pid_t)pid, 0) != 0) {
+            continue;
+        }
+        std::ifstream comm("/proc/" + std::to_string(pid) + "/comm");
+        std::string name;
+        if (!(comm >> name) || name.rfind("steam", 0) == 0) {
+            return true;   // no /proc to ask, or it is Steam
+        }
     }
-    return kill((pid_t)pid, 0) == 0;
+    return false;
 #endif
 }
 
@@ -610,16 +626,42 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
             }
         }
         bool added = entry == nullptr;
-        if (added) {
+        if (!added) {
+            // Keep what the player set in Steam (launch options, collections,
+            // last played); refresh only what identifies this copy.
+            for (Node fresh : { int_node("appid", app_id), string_node("AppName", kAppName),
+                                string_node("Exe", exe_field), string_node("StartDir", start_dir),
+                                string_node("icon", utf8(exe)) }) {
+                Node* old = entry->find(fresh.key);
+                if (old == nullptr) {
+                    // Older Steam files spell some keys in lower case.
+                    std::string lower = fresh.key;
+                    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+                    old = entry->find(lower);
+                }
+                if (old != nullptr) {
+                    *old = fresh;
+                } else {
+                    entry->children.push_back(fresh);
+                }
+            }
+        } else {
+            // The next free index ("0", "1", ... may have gaps).
+            long next = 0;
+            for (const Node& existing : shortcuts->children) {
+                if (numeric(existing.key)) {
+                    next = std::max(next, std::strtol(existing.key.c_str(), nullptr, 10) + 1);
+                }
+            }
             Node map;
-            map.key = std::to_string(shortcuts->children.size());
+            map.key = std::to_string(next);
             shortcuts->children.push_back(std::move(map));
             entry = &shortcuts->children.back();
         }
 
         Node tags;
         tags.key = "tags";
-        entry->children = {
+        if (added) entry->children = {
             int_node("appid", app_id),
             string_node("AppName", kAppName),
             string_node("Exe", exe_field),
@@ -678,8 +720,18 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
 
 namespace {
     std::atomic<int> g_state{ BTECH_STEAM_IDLE };
-    std::mutex g_message_mutex;
-    std::string g_message;
+    // Never destroyed: the worker may still report while the program exits.
+    std::mutex& g_message_mutex = *new std::mutex;
+    std::string& g_message = *new std::string;
+    std::thread* g_worker = nullptr;
+
+    // Quitting mid-job waits for it, so Steam is reopened and no picture or
+    // shortcuts.vdf is left half-written.
+    void join_worker() {
+        if (g_worker != nullptr && g_worker->joinable()) {
+            g_worker->join();
+        }
+    }
 
     void set_message(const std::string& text) {
         std::lock_guard<std::mutex> lock(g_message_mutex);
@@ -735,10 +787,17 @@ extern "C" int btech_steam_start(void) {
         }
     }
     set_message("Starting...");
-    std::thread([] {
+    static bool registered = false;
+    if (!registered) {
+        registered = true;
+        std::atexit(join_worker);
+    }
+    join_worker();   // a finished earlier job
+    delete g_worker;
+    g_worker = new std::thread([] {
         run_job();
         g_state = BTECH_STEAM_DONE;
-    }).detach();
+    });
     return 1;
 }
 

@@ -20,6 +20,11 @@
 #endif
 
 #include "title_ui.h"
+#include "save_file.h"
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 #define APP_FOLDER "btechrecomp"
 
@@ -62,8 +67,9 @@ int title_data_dir(const char *exe_dir, char *out, size_t size)
     (void)exe_dir; (void)out; (void)size;
     return 0;
 #endif
-    /* AppImage and Flatpak: the game's folder isn't the player's to write. */
-    int sealed = getenv("APPIMAGE") || getenv("FLATPAK_ID");
+    /* Flatpak: the game's folder isn't the player's to write. (An AppImage's
+     * folder is: the runner's exe folder is where the .AppImage file sits.) */
+    int sealed = getenv("FLATPAK_ID") != NULL;
     char path[1024], profile[700];
     snprintf(path, sizeof path, "%sportable.txt", exe_dir);
     if (!sealed && exists(path)) return 0;                 /* portable: the game's folder */
@@ -116,7 +122,7 @@ static int writable_logs(const char *base)
 const char *title_logs_base(const char *exe_dir, const char *data_dir)
 {
     if (s_logs_base[0]) return s_logs_base;
-    int sealed = getenv("APPIMAGE") || getenv("FLATPAK_ID");
+    int sealed = getenv("FLATPAK_ID") != NULL;
 #ifdef __ANDROID__
     sealed = 1;
 #endif
@@ -142,4 +148,31 @@ void title_logs_open(const char *exe_dir, const char *data_dir)
     snprintf(path, sizeof path, "%s/btech-console.log", dir);
     if (console_capture_open_file(path, "BattleTech Recomp console log (the previous run is btech-console.log.previous)\n"))
         fprintf(stderr, "[logs] %s\n", path);
+}
+
+/* ------------------------------------------------------------------ */
+/* Safe saves (save_file.h)                                             */
+
+FILE *save_file_begin(const char *path)
+{
+    char tmp[1100];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    return fopen(tmp, "w");
+}
+
+int save_file_end(FILE *f, const char *path)
+{
+    char tmp[1100];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (!f) return 0;
+    int ok = fflush(f) == 0 && !ferror(f);
+    ok = fclose(f) == 0 && ok;
+    if (!ok) { remove(tmp); return 0; }
+#ifdef _WIN32
+    /* rename() won't replace an existing file on Windows. */
+    if (!MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { remove(tmp); return 0; }
+#else
+    if (rename(tmp, path) != 0) { remove(tmp); return 0; }
+#endif
+    return 1;
 }

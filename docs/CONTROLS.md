@@ -22,8 +22,8 @@ Press **Esc** in game for the menu, then **Input**:
 | Player 1 uses | None, keyboard, gamepad, or both |
 | Controller type | 3-button or 6-button Genesis pad (BattleTech uses 3-button) |
 | Stick deadzone | How far the left stick moves before it counts |
-| Keyboard keys | One row per Genesis button. Select it, then press the key. Esc cancels, Backspace clears. |
-| Gamepad buttons | The same for the pad: press a button, or push a stick or trigger. |
+| Keyboard keys | One row per Genesis button. Select it, then press the key. Esc or any pad button cancels, Backspace clears. |
+| Gamepad buttons | The same for the pad: press a button, or push a stick or trigger. Esc cancels, and so does waiting 5 seconds (for a Steam Deck with no keyboard). |
 | Reset player 1 controls | Back to the defaults |
 
 Changes take effect at once and are saved to `settings.ini`, the same file

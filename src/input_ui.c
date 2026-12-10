@@ -79,7 +79,7 @@ static void refresh_labels(void)
         }
         row = IN_PAD_FIRST + b;
         if (s_capture == row) {
-            snprintf(s_labels[row], sizeof s_labels[row], "%s: press a button...", s_button_names[b]);
+            snprintf(s_labels[row], sizeof s_labels[row], "%s: press button (5s)", s_button_names[b]);
         } else {
             char buf[48];
             snprintf(s_labels[row], sizeof s_labels[row], "%s: %s", s_button_names[b], pad_bind_name(&pi->pad[b], buf, sizeof buf));
@@ -102,11 +102,11 @@ static void build_items(void)
         int row = IN_KEY_FIRST + b;
         snprintf(s_keys[row], sizeof s_keys[row], "input.p1.key.%d", b);
         s_items[row] = (RecompRuntimeUiItem){s_keys[row], "Input/Keyboard keys", s_labels[row],
-            "Select, then press the key to use. Esc cancels, Backspace clears.", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
+            "Select, then press the key to use. Esc or any pad button cancels, Backspace clears.", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
         row = IN_PAD_FIRST + b;
         snprintf(s_keys[row], sizeof s_keys[row], "input.p1.pad.%d", b);
         s_items[row] = (RecompRuntimeUiItem){s_keys[row], "Input/Gamepad buttons", s_labels[row],
-            "Select, then press the pad button or push the stick or trigger to use. Esc cancels, Backspace clears.", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
+            "Select, then press the pad button or push the stick or trigger to use. Esc cancels (or wait 5 seconds), Backspace clears.", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
     }
     s_items[IN_RESET] = (RecompRuntimeUiItem){"input.p1.reset", "Input", "Reset player 1 controls",
         "Put player 1's keys, pad buttons, device, pad type and deadzone back to the defaults.", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
@@ -114,6 +114,24 @@ static void build_items(void)
         "Scale the picture by whole numbers only, for even pixels.", RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL};
     s_items[IN_SKIP_LAUNCHER] = (RecompRuntimeUiItem){"launcher.skip", "Video", "Skip the launcher",
         "Start the game directly next time. To get the launcher back, start the game with --launcher or turn this off again.", RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL};
+    refresh_labels();
+}
+
+/* Rows are read while the menu is drawn: keep the binding labels current
+ * (settings.ini loads after the rows are built, and --input.p1.* or a reset
+ * can change bindings). At most once a millisecond. */
+void input_ui_refresh(void)
+{
+    static Uint32 last;
+    Uint32 now = SDL_GetTicks();
+    if (now == last) return;
+    last = now;
+    build_items();
+    /* A pad capture with no press for 5 s cancels itself: with only a
+     * controller there is no Esc to press. */
+    if (s_capture >= IN_PAD_FIRST && s_capture <= IN_PAD_LAST && now - s_capture_started > 5000) {
+        s_capture = -1;
+    }
     refresh_labels();
 }
 
@@ -234,10 +252,8 @@ int input_ui_event(const SDL_Event *ev, RecompRuntimeUi *ui)
         case SDL_CONTROLLERBUTTONDOWN:
             /* Ignore the press that started the capture from the pad. */
             if (SDL_GetTicks() - s_capture_started < 150) return 1;
-            if (!keyboard_row) {
-                pi->pad[b] = (GamepadBind){GP_BIND_BUTTON, ev->cbutton.button, 0};
-                end_capture();
-            }
+            if (!keyboard_row) pi->pad[b] = (GamepadBind){GP_BIND_BUTTON, ev->cbutton.button, 0};
+            end_capture();   /* on a keyboard row, a pad button cancels (no keyboard on a Deck) */
             return 1;
         case SDL_CONTROLLERBUTTONUP:
             return 1;

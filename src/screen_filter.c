@@ -19,6 +19,7 @@
  * - The passes run on up to three worker threads, split by rows.
  */
 #include "screen_filter.h"
+#include "save_file.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -50,12 +51,12 @@ void screen_filter_load(const char *path)
 
 int screen_filter_save(const char *path)
 {
-    FILE *f = fopen(path, "w");
+    FILE *f = save_file_begin(path);
     if (!f) return 0;
     fprintf(f, "# Screen filters (Esc menu, Video). 0 off, 1 CRT, 2 Scanlines, 3 LCD.\n");
     fprintf(f, "screen_filter = %d\n", s_mode);
     fprintf(f, "bloom = %d\n", s_bloom);
-    return fclose(f) == 0;
+    return save_file_end(f, path);
 }
 
 int  screen_filter_mode(void) { return s_mode; }

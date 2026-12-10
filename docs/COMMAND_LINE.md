@@ -22,9 +22,9 @@ BattleTechRecomp [options] [rom]
 A setting changed on the command line is **saved**, just as if you changed it in the Esc menu.
 
 Values:
-- **On/off settings** take `on`/`off`, `yes`/`no`, `true`/`false` or `1`/`0`. A bare `--cheats.inf_ammo` means on.
+- **On/off settings** take `on`/`off`, `yes`/`no`, `true`/`false` or `1`/`0`. A bare `--cheats.inf_ammo` means on. A ROM path after a bare switch stays the ROM.
 - **Number settings** take a number in their range.
-- **Choice settings** take the choice's name, the start of its name, or its position counting from 0. For example, `--cheats.start_lives 9`, `--cheats.start_mission=3` (Mission 3) and `--video.screen_filter=crt` all work.
+- **Choice settings** take the choice's name or the start of it. A number matches a choice named by it first (`3` is "Normal (3)", `2` is "Mission 2"); otherwise it is the position, counting from 0. For example, `--cheats.start_lives 9`, `--cheats.start_mission=3` and `--video.screen_filter=crt` all work.
 
 An unknown `--` option prints a warning and is skipped.
 

@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "genesis_runtime.h"
+#include "save_file.h"
 #include "recomp_runtime_ui.h"
 #include "cheats.h"
 
@@ -147,6 +148,12 @@ static int gg_decode(const char *code, uint32_t *addr, uint16_t *value) {
         bits = bits << 5 | (uint64_t)(p - s_gg_alphabet); ++n;
     }
     if (n != 8) return 0;
+    {
+        /* Nothing may follow the 8th letter. */
+        int seen = 0; const char *c = code;
+        for (; *c && seen < 8; ++c) if (*c != '-') ++seen;
+        if (*c) return 0;
+    }
     static const char pattern[] = "ijklmnopIJKLMNOPABCDEFGHdefghabcQRSTUVWX";
     uint32_t a = 0; uint16_t d = 0;
     for (int i = 0; i < 40; ++i) {
@@ -174,12 +181,24 @@ static int builtin_for_code(uint32_t addr, uint16_t value) {
 }
 
 static void load_custom_codes(const char *path) {
+    /* Put back what the old list patched first: its entries are replaced
+     * below, and an entry's saved original must be the real ROM word. */
+    if (s_rom_ready)
+        for (int i = s_custom_rom_count - 1; i >= 0; --i) rom_patch_apply(&s_custom_rom[i], 0);
     s_custom_rom_count = s_custom_ram_count = 0;
     FILE *f = fopen(path, "r");
     if (!f) return;
     char line[256]; int lineno = 0;
     while (fgets(line, sizeof line, f)) {
         ++lineno;
+        if (!strchr(line, '\n') && !feof(f)) {
+            /* A line longer than the buffer: drop the rest of it. */
+            int c;
+            while ((c = fgetc(f)) != EOF && c != '\n') {}
+        }
+        if (lineno == 1 && (unsigned char)line[0] == 0xEF && (unsigned char)line[1] == 0xBB &&
+            (unsigned char)line[2] == 0xBF)
+            memmove(line, line + 3, strlen(line + 3) + 1);   /* UTF-8 BOM (Notepad) */
         char *hash = strchr(line, '#'); if (hash) *hash = 0;
         char code[64] = {0};
         if (sscanf(line, "%63s", code) != 1) continue;
@@ -259,11 +278,11 @@ void cheats_ui_load(const char *path) {
 }
 
 int cheats_ui_save(const char *path) {
-    FILE *f = fopen(path, "w");
+    FILE *f = save_file_begin(path);
     if (!f) return 0;
     fprintf(f, "# BattleTech cheats (Esc > Cheats). 0 = off.\n");
     for (int i = 0; i < CH_COUNT; ++i) fprintf(f, "%s = %d\n", s_items[i].key, s_value[i]);
-    return fclose(f) == 0;
+    return save_file_end(f, path);
 }
 
 

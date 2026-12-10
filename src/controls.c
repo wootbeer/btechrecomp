@@ -28,7 +28,9 @@
 #include <SDL2/SDL.h>
 
 #include "genesis_runtime.h"
+#include "save_file.h"
 #include "input_map.h"
+#include "gamepad.h"
 #include "controls.h"
 
 #define PLAYER_STRUCT 0xFFD264u
@@ -95,11 +97,11 @@ void controls_ui_load(const char *path)
 
 int controls_ui_save(const char *path)
 {
-    FILE *f = fopen(path, "w");
+    FILE *f = save_file_begin(path);
     if (!f) return 0;
     fprintf(f, "# BattleTech controls (Esc > Controls). 0 = off.\n");
     for (int i = 0; i < CT_COUNT; ++i) fprintf(f, "%s = %d\n", s_items[i].key, s_value[i]);
-    return fclose(f) == 0;
+    return save_file_end(f, path);
 }
 
 /* ------------------------------------------------------------------ */
@@ -132,13 +134,15 @@ static uint16_t angle_of(float sx, float sy)
     return (uint16_t)(v & 0xFFFF);
 }
 
-/* The first opened controller whose right stick is pushed. */
+/* Player 1's own pad, when player 1 uses a gamepad, with its right stick pushed. */
 static int right_stick(float *x, float *y)
 {
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
-        if (!SDL_IsGameController(i)) continue;
-        SDL_GameController *c = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-        if (!c) continue;   /* not opened by the runner */
+    if (!(g_input_map.p[0].device & INPUT_DEV_GAMEPAD)) return 0;
+    int instance = gamepad_player_instance(0);
+    if (instance < 0) return 0;
+    {
+        SDL_GameController *c = SDL_GameControllerFromInstanceID((SDL_JoystickID)instance);
+        if (!c) return 0;
         int rx = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_RIGHTX);
         int ry = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_RIGHTY);
         if ((long)rx * rx + (long)ry * ry > (long)STICK_DEADZONE * STICK_DEADZONE) {
@@ -163,6 +167,10 @@ static int mouse_point(float *x, float *y, Uint32 *buttons)
     SDL_Renderer *r = SDL_GetRenderer(w);
     if (r) {
         SDL_RenderWindowToLogical(r, mx, my, x, y);
+        /* A wider (widescreen) canvas centres the 320-pixel game screen. */
+        int lw = 0, lh = 0;
+        SDL_RenderGetLogicalSize(r, &lw, &lh);
+        if (lw > 320) *x -= (lw - 320) / 2.0f;
     } else {
         int ww, wh;
         SDL_GetWindowSize(w, &ww, &wh);
@@ -174,6 +182,8 @@ static int mouse_point(float *x, float *y, Uint32 *buttons)
 uint16_t title_input_filter(int player, uint16_t mask)
 {
     if (player != 0) return mask;
+    static int cursor_set;   /* mouse_keys can come on from controls.ini before the window exists */
+    if (!cursor_set) { cursor_set = 1; update_cursor(); }
     float x, y;
     if (s_value[CT_STICK] && right_stick(&x, &y)) {
         s_aim_mode = AIM_ANGLE;

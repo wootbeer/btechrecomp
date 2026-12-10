@@ -1,3 +1,33 @@
+diff --git a/runner/gamepad.c b/runner/gamepad.c
+index 84e09d4..0e5734d 100644
+--- a/runner/gamepad.c
++++ b/runner/gamepad.c
+@@ -83,6 +83,13 @@ static uint32_t instance_at(int index)
+     return instance < 0 ? 0 : (uint32_t)instance + 1u;
+ }
+ 
++/* The SDL instance of the pad open for `player`, or -1 (btechrecomp). */
++int gamepad_player_instance(int player)
++{
++    if (player < 0 || player >= INPUT_MAX_PLAYERS || !s_pad[player]) return -1;
++    return (int)s_pad_jid[player];
++}
++
+ uint32_t gamepad_instance_for_order(const char *guid, unsigned order)
+ {
+     if (!order) order = 1;
+diff --git a/runner/gamepad.h b/runner/gamepad.h
+index 32bbe48..ae07b26 100644
+--- a/runner/gamepad.h
++++ b/runner/gamepad.h
+@@ -52,6 +52,7 @@ void gamepad_handle_event(const SDL_Event *ev);
+  * controller is assigned to that player. */
+ uint16_t gamepad_player_mask(int player);
+ int gamepad_player_connected(int player);
++int gamepad_player_instance(int player);   /* SDL instance of its pad, or -1 (btechrecomp) */
+ 
+ int     gamepad_turbo_held(void);
+ int     gamepad_consume_quicksave(void);
 diff --git a/runner/input_map.c b/runner/input_map.c
 index 68d0c8a..99667a5 100644
 --- a/runner/input_map.c

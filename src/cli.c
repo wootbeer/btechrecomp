@@ -86,9 +86,18 @@ static int is_setting_id(const char *id)
     return 0;
 }
 
+static int is_file(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    fclose(f);
+    return 1;
+}
+
 int title_cli_arg(int argc, char **argv, int *index)
 {
     const char *arg = argv[*index];
+    if (!strcmp(arg, "-h")) { s_help = 1; return 1; }
     if (strncmp(arg, "--", 2) != 0) return 0;
     const char *name = arg + 2;
     if (!strcmp(name, "play")) { s_play = 1; return 1; }
@@ -96,7 +105,7 @@ int title_cli_arg(int argc, char **argv, int *index)
     if (!strcmp(name, "windowed")) { add_setting("display.fullscreen", "windowed"); return 1; }
     if (!strcmp(name, "add-to-steam")) { s_steam = 1; return 1; }
     if (!strcmp(name, "list-settings")) { s_list = 1; return 1; }
-    if (!strcmp(name, "help") || !strcmp(arg, "-h")) { s_help = 1; return 1; }
+    if (!strcmp(name, "help")) { s_help = 1; return 1; }
     char id[96];
     const char *value = NULL;
     if (!strcmp(name, "set")) {
@@ -113,8 +122,9 @@ int title_cli_arg(int argc, char **argv, int *index)
         return 1;
     }
     if (eq) value = eq + 1;
-    else if (*index + 1 < argc && strncmp(argv[*index + 1], "--", 2) != 0) value = argv[++*index];
-    else value = "on";                   /* a bare switch */
+    else if (*index + 1 < argc && argv[*index + 1][0] != '-' && !is_file(argv[*index + 1]))
+        value = argv[++*index];
+    else value = "on";                   /* a bare switch; a ROM path after it stays the ROM */
     add_setting(id, value);
     return 1;
 }
@@ -137,6 +147,7 @@ static int same_text(const char *a, const char *b, int prefix)
 static int parse_value(const char *text, RecompRuntimeUiItemType type, int minimum, int maximum,
                        const char *const *choices, int choice_count, int *out)
 {
+    if (!*text) return 0;
     if (type == RECOMP_RUNTIME_UI_BOOL) {
         static const char *const on[] = {"on", "true", "yes", "1"}, *const off[] = {"off", "false", "no", "0"};
         for (int i = 0; i < 4; ++i) {
@@ -150,6 +161,10 @@ static int parse_value(const char *text, RecompRuntimeUiItemType type, int minim
         for (int i = 0; i < choice_count; ++i)
             if (same_text(choices[i], text, 0)) { *out = minimum + i; return 1; }
         size_t tl = strlen(text);
+        for (int i = 0; i < choice_count; ++i) {   /* "3" is "Normal (3)" */
+            const char *open = strchr(choices[i], '(');
+            if (open && !strncmp(open + 1, text, tl) && open[1 + tl] == ')') { *out = minimum + i; return 1; }
+        }
         for (int i = 0; i < choice_count; ++i) {
             size_t cl = strlen(choices[i]);
             if (cl > tl && choices[i][cl - tl - 1] == ' ' && same_text(choices[i] + cl - tl, text, 0)) {
