@@ -4,6 +4,10 @@ A static recompilation of **BattleTech: A Game of Armored Combat** (Sega Genesis
 
 This is an unofficial fan project. No game data is included; you need your own copy of the cartridge.
 
+## Features
+
+- **Screen filters**: CRT, Scanlines, LCD, and Bloom (F1 menu → Video)
+
 ## Supported ROM
 
 | | |

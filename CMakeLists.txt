@@ -1,7 +1,15 @@
 cmake_minimum_required(VERSION 3.24)
 set(GENESIS_RECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/segagenesisrecomp" CACHE PATH "Genesis engine checkout")
+# Local engine changes (lib-patches/segagenesisrecomp/), applied to the submodule at configure time.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyLibPatches.cmake")
+btech_apply_lib_patches(segagenesisrecomp)
 include("${GENESIS_RECOMP_ROOT}/cmake/GenesisTitle.cmake")
 genesisrecomp_add_title(MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/title.json")
+
+# Screen filters run on the CPU every frame: keep them fast in quick builds too
+# (the last -O wins; this file's loops are written to vectorize).
+set_source_files_properties(src/screen_filter.c TARGET_DIRECTORY BattleTechRecomp
+    PROPERTIES COMPILE_OPTIONS "-O3")
 
 # MSYS2's SDL2 package is now sdl2-compat: its SDL2.dll loads SDL3.dll at run
 # time, so the engine's import-based DLL staging misses SDL3.dll and the game

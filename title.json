@@ -11,7 +11,8 @@
       "rom": "btech.bin",
       "cover": "boxart.png",
       "sources": [
-        "game/btech_spec.c"
+        "game/btech_spec.c",
+        "src/screen_filter.c"
       ],
       "cartridge": {
         "crc32": "409E5D14",
@@ -19,7 +20,10 @@
         "size": 2097152,
         "serial": "GM T-22066 -00"
       },
-      "mods": []
+      "mods": [],
+      "includes": [
+        "src"
+      ]
     }
   ]
 }

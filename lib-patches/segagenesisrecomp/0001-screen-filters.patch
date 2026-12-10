@@ -1,0 +1,107 @@
+diff --git a/runner/main.c b/runner/main.c
+index ee49223..fff674d 100644
+--- a/runner/main.c
++++ b/runner/main.c
+@@ -303,6 +303,7 @@ static SDL_Texture **s_video_texture;
+  * defined on the raw VDP output and remain byte-identical with the screen off.
+  * See video/color_lut.h. */
+ #include "video/color_lut.h"
++#include "screen_filter.h"   /* title-provided screen filters (btechrecomp) */
+ #include "video/genesis_dac.h"  /* authentic Genesis output-DAC color ladder */
+ static uint32_t s_present_storage[NATIVE_SCREEN_STRIDE * MAX_SCREEN_HEIGHT];
+ static uint32_t *s_present_buf = s_present_storage;
+@@ -364,6 +365,11 @@ int runner_save_state_file(const char *path);
+ int runner_load_state_file(const char *path);
+ static const char *const s_presentation_rates[]={"Off (original rate)","120 Hz","144 Hz","Display refresh rate"};
+ static const RecompRuntimeUiItem s_presentation_item={"video.presentation_rate","Mods","High refresh rate","Smooth camera and actors between original ticks; one tick of visual latency. Game and audio speed stay unchanged.",RECOMP_RUNTIME_UI_CHOICE,0,3,1,s_presentation_rates,4};
++static const char *const s_screen_filter_names[]={"Off","CRT","Scanlines","LCD"};
++static const RecompRuntimeUiItem s_screen_filter_items[]={
++    {"video.screen_filter","Video","Screen filter","CRT: soft scanlines and an aperture-grille mask. Scanlines: dark gaps between the lines. LCD: a handheld LCD grid.",RECOMP_RUNTIME_UI_CHOICE,0,3,1,s_screen_filter_names,4,NULL},
++    {"video.bloom","Video","Bloom","A soft glow around the bright parts of the picture.",RECOMP_RUNTIME_UI_BOOL,0,1,1}
++};
+ static const RecompRuntimeUiItem s_audio_filter_item={"audio.bypass_filter","Audio","Unfiltered audio","Bypass native hardware low-pass filters. A separate enhanced FM path retains its own sound.",RECOMP_RUNTIME_UI_BOOL,0,1,1};
+ static const char *const s_mod_aspects[]={"Adaptive","16:9","21:9","32:9"};
+ static const int s_hd_scales[]={1,2,4,8,16,32,64};
+@@ -391,6 +397,8 @@ static int runtime_ui_get(void *p, const RecompRuntimeUiItem *i, int *out) {
+     else if (!strcmp(i->key,"mods.widescreen.aspect")) *out = g_app_config.custom_aspect;
+     else if (!strcmp(i->key,"video.presentation_rate")) *out=app_config_presentation_index(g_app_config.presentation_rate);
+     else if (!strcmp(i->key,"audio.bypass_filter")) *out=g_app_config.audio_filter_bypass;
++    else if (!strcmp(i->key,"video.screen_filter")) *out=screen_filter_mode();
++    else if (!strcmp(i->key,"video.bloom")) *out=screen_filter_bloom();
+     else if (!strcmp(i->key,"states.slot")) *out = s_quickstate_slot;
+     else if (!strcmp(i->key,"video.internal_resolution")) {
+         *out=0;for(int n=0;n<7;++n)if(s_hd_scales[n]==g_app_config.internal_scale)*out=n;
+@@ -404,6 +412,8 @@ static int runtime_ui_set(void *p, const RecompRuntimeUiItem *i, int v) {
+         g_app_config.internal_scale=s_hd_scales[v];return 1;
+     }
+     if (!strcmp(i->key,"states.slot")) { if (v<1 || v>9) return 0; s_quickstate_slot=v; return 1; }
++    if (!strcmp(i->key,"video.screen_filter")) { if (v<0 || v>=SCREEN_FILTER_COUNT) return 0; screen_filter_set_mode(v); return 1; }
++    if (!strcmp(i->key,"video.bloom")) { screen_filter_set_bloom(v); return 1; }
+     if(!strcmp(i->key,"audio.bypass_filter")) {
+         g_app_config.audio_filter_bypass=v!=0;audio_mixer_set_filter_bypass(v);return 1;
+     }
+@@ -450,6 +460,8 @@ static void runtime_ui_save(void *p) {
+     (void)p;
+     if(!app_config_save(exe_relative("settings.ini")))
+         fprintf(stderr,"[NOTE] Could not save runtime settings.ini\n");
++    if(!screen_filter_save(exe_relative("video-filters.ini")))
++        fprintf(stderr,"[NOTE] Could not save video-filters.ini\n");
+ }
+ static int runtime_ui_action(void *p, const RecompRuntimeUiItem *i) {
+     RuntimeUiContext *c = (RuntimeUiContext *)p;
+@@ -2938,6 +2950,7 @@ int main(int argc, char *argv[])
+      * knobs apply even when the launcher is skipped. */
+     char settings_ini[600], rom_cfg_path[600];
+     snprintf(settings_ini, sizeof settings_ini, "%s", exe_relative("settings.ini"));
++    screen_filter_load(exe_relative("video-filters.ini"));
+     /* rom.cfg is per-game (keyed by short_name) so multiple game exes sharing one
+      * output directory â€” the Sonic3AndKnucklesRecomp repo's 3 modes â€” each
+      * remember their own last ROM. settings.ini stays shared (one set of
+@@ -3466,13 +3479,14 @@ int main(int argc, char *argv[])
+             cfg.features &= ~RECOMP_RUNTIME_UI_STANDARD_VIEW_MODE;
+         }
+         {
+-            static RecompRuntimeUiItem items[8]; unsigned count=0;
++            static RecompRuntimeUiItem items[10]; unsigned count=0;
+             if (game_video_has_viewport(g_game_spec.video)) {
+                 memcpy(items,s_video_mod_items,sizeof s_video_mod_items); count=2;
+             }
+             if(g_game_spec.video && g_game_spec.video->interpolate)
+                 items[count++]=s_presentation_item;
+             items[count++]=s_audio_filter_item;
++            memcpy(items+count,s_screen_filter_items,sizeof s_screen_filter_items);count+=2;
+             memcpy(items+count,s_hd_items,sizeof s_hd_items);++count;
+             if (!g_game_spec.state_unavailable_reason || !g_game_spec.state_unavailable_reason()) {
+                 memcpy(items+count,s_quickstate_items,sizeof s_quickstate_items);count+=3;
+@@ -4690,7 +4704,9 @@ session_begin:;
+                 }
+                 SDL_Rect active={0,0,s_screen_width,s_screen_height};
+                 SDL_UpdateTexture(texture,&active,pixels,s_frame_stride*(int)sizeof(uint32_t));
+-                SDL_RenderClear(renderer);SDL_RenderCopy(renderer,texture,&src,NULL);
++                SDL_RenderClear(renderer);
++                if(!screen_filter_draw(renderer,pixels,s_screen_width,s_screen_height,s_frame_stride))
++                    SDL_RenderCopy(renderer,texture,&src,NULL);
+                 now=SDL_GetPerformanceCounter();
+                 if(now<at){const GenesisStage s=gstage_enter(GSTAGE_PACER);genesis_host_wait_until(at,perf_frequency);gstage_leave(s);}
+                 draw_load_hold(renderer);
+@@ -4718,7 +4734,11 @@ session_begin:;
+             SDL_RenderClear(renderer);
+             if(base_upload_pending)
+                 SDL_UpdateTexture(texture,base_upload_rect,present_src,s_frame_stride*(int)sizeof(uint32_t));
+-            SDL_RenderCopy(renderer,frame_texture,&src,NULL);
++            /* Screen filters draw the plain game picture; the F1 menu and
++             * other composed views stay unfiltered so they remain legible. */
++            if(!(base_upload_pending && !ui_open && src.x==0 && src.y==0 &&
++                 screen_filter_draw(renderer,present_src,src.w,src.h,s_frame_stride)))
++                SDL_RenderCopy(renderer,frame_texture,&src,NULL);
+             Uint64 now=SDL_GetPerformanceCounter();
+             if(!turbo && !runtime_uncapped && now<guest_deadline) {
+                 const GenesisStage s = gstage_enter(GSTAGE_PACER);
+@@ -5012,6 +5032,7 @@ session_begin:;
+     if (s_framebuf != s_native_storage) free(s_framebuf);
+     if (s_present_buf != s_present_storage) free(s_present_buf);
+     gamepad_shutdown();
++    screen_filter_shutdown();
+     SDL_DestroyRenderer(renderer);
+     SDL_DestroyWindow(window);
+     genesis_replay_shutdown();

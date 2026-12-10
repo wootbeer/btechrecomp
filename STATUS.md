@@ -40,6 +40,15 @@ Decode those record formats before seeding them.
 
 Starting the exe outside a window with MSYS2 on PATH failed with "Failed loading SDL3 library." and then 0xc0000142. MSYS2's SDL2 package is now sdl2-compat: its `SDL2.dll` loads `SDL3.dll` at run time. The engine stages DLLs from the exe's imports, so it never copied `SDL3.dll`. `CMakeLists.txt` now copies `SDL3.dll` and its dependencies next to the exe whenever MinGW provides one. Not yet confirmed on Windows.
 
+## Round 4 — screen filters (2026-12-10)
+
+Screen filters like btgarecomp's: **CRT** (Timothy Lottes' crt-lottes, flat), **Scanlines**, **LCD** (lcd3x), and **Bloom**, in the F1 menu under Video and saved to `video-filters.ini` next to the exe.
+
+- The engine draws through SDL_Renderer, which has no custom shaders, so the filters run on the CPU (`src/screen_filter.c`) at an integer scale of the game picture (2x-5x, from the window size) and are drawn with linear scaling. Scanlines and LCD are table lookups. CRT is a vectorized three-tap pass across and down. Bloom blurs at the game's resolution and is added before filtering, so the glow takes the scanlines and mask too. Up to three worker threads; the file builds at `-O3` in every profile.
+- Engine hook: `lib-patches/segagenesisrecomp/0001-screen-filters.patch` (present path, F1 menu items, settings), applied at configure time by `cmake/ApplyLibPatches.cmake`, as btgarecomp does. The F1 menu itself is drawn unfiltered.
+- Measured here at 1280x896 (4x), with 4 cores and 2 workers, including SDL's software texture copy: Scanlines/LCD ~2.5 ms, CRT ~4.7 ms, CRT+Bloom ~7 ms per frame.
+- The engine's release packager checks that submodules are clean. A patched engine checkout is not clean, so release packaging will need the patch upstreamed or a fork.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
