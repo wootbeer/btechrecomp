@@ -199,9 +199,10 @@ A review of every title-added file found these, all fixed:
     - An existing entry keeps its Steam id.
     - A Flatpak Steam process is found by name.
     - The worker catches exceptions.
-- **Not fixed (noted):**
-  - Diagnostic replays don't record torso aim, so a replay of a session that used stick or mouse aim can drift.
-  - Filters are skipped on high-refresh fallback frames.
+- **Torso aim in bug-report replays:** the right-stick or mouse aim is worked out once per tick, when input is collected, and stored in `GenesisSimInput.title_aim`. That field uses the struct's 2 padding bytes, so the size stays 20 and snapshots are unchanged. The replay writes it as an 18th column on each `I` row (patch 0003); rows without the column still load.
+  - Checked: with the torso swung around every 40 frames, all 3866 frames of a recorded replay matched on playback. With the column stripped from a copy, it diverged at frame 40, the first aimed frame. An old-style replay with no aim column played all 901 frames.
+  - Playing a replay back needs a non-portable data folder, for example `GENESIS_USER_DIR=/some/dir BattleTechRecomp --rom <rom> --replay-diagnostic <file>`.
+- **Not fixed (noted):** filters are skipped on high-refresh fallback frames.
 
 ## Next
 

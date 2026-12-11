@@ -1,3 +1,51 @@
+diff --git a/runner/diagnostic_replay.c b/runner/diagnostic_replay.c
+index b6ab9ce..d8b7955 100644
+--- a/runner/diagnostic_replay.c
++++ b/runner/diagnostic_replay.c
+@@ -602,16 +602,17 @@ int genesis_replay_begin(GenesisSimInput *in) {
+     if (failed || finished)
+       return 0;
+     char row[1024], extra;
+-    unsigned seq, p[6], t[2], human;
++    unsigned seq, p[6], t[2], human, aim = 0;
+     GenesisReplayView *v = &playback_view;
+     if (!playback_command(row, sizeof row))
+       return 0;
+     int n = sscanf(
+-        row, "I %u %x %x %x %x %x %x %u %u %x %d %d %d %d %d %d %d %c", &seq,
++        row, "I %u %x %x %x %x %x %x %u %u %x %d %d %d %d %d %d %d %x %c", &seq,
+         &p[0], &p[1], &p[2], &p[3], &p[4], &p[5], &t[0], &t[1], &human,
+         &v->drawable_w, &v->drawable_h, &v->custom_on, &v->custom_aspect,
+-        &v->widescreen, &v->cells, &v->pacing, &extra);
+-    if (n != 17 || seq != executions || t[0] > 1 || t[1] > 1 || human >= 64 ||
++        &v->widescreen, &v->cells, &v->pacing, &aim, &extra);
++    /* btechrecomp: an 18th column holds the title's torso aim (older rows have none). */
++    if ((n != 17 && n != 18) || aim > 0xffff || seq != executions || t[0] > 1 || t[1] > 1 || human >= 64 ||
+         v->drawable_w < 0 || v->drawable_w > 65535 || v->drawable_h < 0 ||
+         v->drawable_h > 65535 || v->custom_on < 0 || v->custom_on > 1 ||
+         v->custom_aspect < 0 || v->custom_aspect > 3 || v->widescreen < 0 ||
+@@ -631,6 +632,7 @@ int genesis_replay_begin(GenesisSimInput *in) {
+     in->pad_type[0] = (uint8_t)t[0];
+     in->pad_type[1] = (uint8_t)t[1];
+     in->human_mask = human;
++    in->title_aim = (uint16_t)aim;
+     if (view_fn)
+       view_fn(v, 1);
+     pending = 1;
+@@ -647,11 +649,11 @@ int genesis_replay_begin(GenesisSimInput *in) {
+     view_fn(&v, 0);
+   char row[512];
+   snprintf(row, sizeof row,
+-           "I %u %x %x %x %x %x %x %u %u %x %d %d %d %d %d %d %d\n", executions,
++           "I %u %x %x %x %x %x %x %u %u %x %d %d %d %d %d %d %d %x\n", executions,
+            in->pad[0], in->pad[1], in->pad[2], in->pad[3], in->pad[4],
+            in->pad[5], in->pad_type[0], in->pad_type[1], in->human_mask,
+            v.drawable_w, v.drawable_h, v.custom_on, v.custom_aspect,
+-           v.widescreen, v.cells, v.pacing);
++           v.widescreen, v.cells, v.pacing, in->title_aim);
+   pending = line(row);
+   return 1;
+ }
 diff --git a/runner/gamepad.c b/runner/gamepad.c
 index 84e09d4..0e5734d 100644
 --- a/runner/gamepad.c
@@ -49,3 +97,19 @@ index 68d0c8a..99667a5 100644
  }
  
  cc_bool input_player_enabled(int player)
+diff --git a/runner/sim_step.h b/runner/sim_step.h
+index 3ab1768..36fcda8 100644
+--- a/runner/sim_step.h
++++ b/runner/sim_step.h
+@@ -48,6 +48,11 @@ typedef struct GenesisSimInput {
+     /* Controller type on the two physical ports: 0 = 3-button, 1 = 6-button.
+      * Session-pinned online. */
+     uint8_t  pad_type[2];
++    /* btechrecomp: player 1's torso aim for the tick, from the right stick
++     * or mouse (host input the pads can't carry). Bit 0 set = aiming; the
++     * rest is the game angle (bit 0 dropped). Uses what was struct padding,
++     * so the size is unchanged. */
++    uint16_t title_aim;
+     /* Bit p: player p is driven by a human this tick (a connected device or
+      * script offline; an occupied seat online). Adapters decide human vs
+      * CPU companions from this, never from a live device query. */

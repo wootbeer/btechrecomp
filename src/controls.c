@@ -32,7 +32,7 @@
 #include "input_map.h"
 #include "gamepad.h"
 #include "controls.h"
-#include "diagnostic_replay.h"
+#include "sim_step.h"
 #if GENESIS_HAS_RECOMP_NET
 #include "netplay/genesis_netplay.h"
 #endif
@@ -251,20 +251,27 @@ static uint16_t aim_angle(void)
     return angle_of(sx, sy);
 }
 
+/* Once a tick, when the runner collects input: the aim goes into the tick's
+ * input record (GenesisSimInput.title_aim), so replays record and play it
+ * back. 0 = not aiming. */
+uint16_t title_sim_aim(void)
+{
+#if GENESIS_HAS_RECOMP_NET
+    if (genesis_netplay_active()) return 0;   /* not in the shared input yet */
+#endif
+    if (!aim_live()) return 0;
+    return (uint16_t)((aim_angle() & 0xFFFEu) | 1u);
+}
+
 int btech_controls_instruction_hook(uint32_t pc)
 {
-    if ((g_cpu.A[3] & 0xFFFFFFu) != PLAYER_STRUCT || !aim_live()) return 0;
-    /* The aim is host input, not in the recorded or shared pad input: a
-     * replay being watched, or an online match, must not see it. */
-    if (genesis_replay_playing()) return 0;
-#if GENESIS_HAS_RECOMP_NET
-    if (genesis_netplay_active()) return 0;
-#endif
+    uint16_t aim = genesis_sim_input()->title_aim;
+    if ((g_cpu.A[3] & 0xFFFFFFu) != PLAYER_STRUCT || !(aim & 1u)) return 0;
     switch (pc) {
     /* $1D908: bsr $1DF3E turns the torso toward $20A. The game has just
      * picked the target (legs, d-pad with B held, or lock-on); aim wins. */
     case 0x01D908:
-        m68k_write16(PLAYER_STRUCT + 0x20A, aim_angle());
+        m68k_write16(PLAYER_STRUCT + 0x20A, (uint16_t)(aim & 0xFFFEu));
         break;
     /* $DC16: with B held, the legs would keep walking the stored direction
      * $222 instead of the d-pad. While aiming, store the d-pad so the legs

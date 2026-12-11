@@ -55,5 +55,7 @@ int title_ui_save(const char *path);
  * bits from the keyboard and pad; the title may add to it. Called whenever
  * the runner samples live input for `player`. */
 uint16_t title_input_filter(int player, uint16_t mask);
+/* Player 1's torso aim for this tick (src/controls.c): see GenesisSimInput.title_aim. */
+uint16_t title_sim_aim(void);
 
 #endif
