@@ -21,6 +21,23 @@ static void title_post_reset(void)
     revival_post_reset_before_cheats();
     btech_cheats_post_reset();
 }
+/* Simulation state kept outside guest memory: whether Operation REVIVAL is
+ * in g_rom. Rewind, the power-on snapshot (Reset game) and replays carry it. */
+static size_t title_rb_save(void *dst, size_t cap)
+{
+    if (!dst) return 1;
+    if (cap < 1) return 0;
+    ((uint8_t *)dst)[0] = (uint8_t)revival_active();
+    return 1;
+}
+static int title_rb_load(const void *src, size_t len)
+{
+    if (len != 1) return 0;
+    revival_restore_state(((const uint8_t *)src)[0]);
+    return 1;
+}
+/* Cheats and Operation REVIVAL change the game on this machine only. */
+static int title_netplay_allowed(void) { return !btech_cheats_any() && !revival_active(); }
 static void title_frame_post(uint64_t frame) { (void)frame; btech_cheats_frame(); }
 
 const GameSpec g_game_spec = {
@@ -35,4 +52,7 @@ const GameSpec g_game_spec = {
     .on_post_reset = title_post_reset,
     .on_frame_post = title_frame_post,
     .instruction_hook = title_instruction_hook,
+    .rb_state_save = title_rb_save,
+    .netplay_allowed = title_netplay_allowed,
+    .rb_state_load = title_rb_load,
 };

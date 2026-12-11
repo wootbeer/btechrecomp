@@ -32,6 +32,10 @@
 #include "input_map.h"
 #include "gamepad.h"
 #include "controls.h"
+#include "diagnostic_replay.h"
+#if GENESIS_HAS_RECOMP_NET
+#include "netplay/genesis_netplay.h"
+#endif
 
 #define PLAYER_STRUCT 0xFFD264u
 #define CAMERA_X 0xFFCA86u           /* world position of the screen's left edge */
@@ -192,12 +196,20 @@ uint16_t title_input_filter(int player, uint16_t mask)
         s_mouse_live = 0;
     }
     if (s_value[CT_MOUSE_KEYS]) {
-        const Uint8 *ks = SDL_GetKeyboardState(NULL);
+        /* WASD only when player 1 uses the keyboard, and only keys no button
+         * is bound to (6-button defaults put X/Y/Z on A/S/D). */
+        const PlayerInput *pi = &g_input_map.p[0];
+        const Uint8 *ks = (pi->device & INPUT_DEV_KEYBOARD) ? SDL_GetKeyboardState(NULL) : NULL;
         if (ks) {
-            if (ks[SDL_SCANCODE_W]) mask |= input_button_bit(GB_UP);
-            if (ks[SDL_SCANCODE_S]) mask |= input_button_bit(GB_DOWN);
-            if (ks[SDL_SCANCODE_A]) mask |= input_button_bit(GB_LEFT);
-            if (ks[SDL_SCANCODE_D]) mask |= input_button_bit(GB_RIGHT);
+            static const struct { SDL_Scancode sc; int button; } wasd[] = {
+                {SDL_SCANCODE_W, GB_UP}, {SDL_SCANCODE_S, GB_DOWN},
+                {SDL_SCANCODE_A, GB_LEFT}, {SDL_SCANCODE_D, GB_RIGHT},
+            };
+            for (int k = 0; k < 4; ++k) {
+                int bound = 0;
+                for (int b = 0; b < GB_COUNT; ++b) if (pi->key[b] == (int)wasd[k].sc) bound = 1;
+                if (!bound && ks[wasd[k].sc]) mask |= input_button_bit(wasd[k].button);
+            }
         }
         Uint32 buttons = 0;
         if (mouse_point(&x, &y, &buttons)) {
@@ -242,6 +254,12 @@ static uint16_t aim_angle(void)
 int btech_controls_instruction_hook(uint32_t pc)
 {
     if ((g_cpu.A[3] & 0xFFFFFFu) != PLAYER_STRUCT || !aim_live()) return 0;
+    /* The aim is host input, not in the recorded or shared pad input: a
+     * replay being watched, or an online match, must not see it. */
+    if (genesis_replay_playing()) return 0;
+#if GENESIS_HAS_RECOMP_NET
+    if (genesis_netplay_active()) return 0;
+#endif
     switch (pc) {
     /* $1D908: bsr $1DF3E turns the torso toward $20A. The game has just
      * picked the target (legs, d-pad with B held, or lock-on); aim wins. */

@@ -24,6 +24,7 @@
 #include "recomp_runtime_ui.h"
 #include "revival.h"
 #include "save_file.h"
+#include "cheats.h"
 
 #define ROM_SIZE 0x200000u
 
@@ -201,6 +202,7 @@ void revival_set_dirs(const char *game_dir, const char *settings_dir)
         }
 }
 
+static void put_in_rom(int want);
 int revival_active(void) { return s_active; }
 
 int revival_post_reset_before_cheats(void)
@@ -210,6 +212,12 @@ int revival_post_reset_before_cheats(void)
     if (!looked) { looked = 1; find_patch(); }
     int want = s_value[RV_ENABLED] && s_patched;
     if (want == s_active) { refresh_label(); return 0; }
+    put_in_rom(want);
+    return 1;
+}
+
+static void put_in_rom(int want)
+{
     for (uint32_t a = 0; a < ROM_SIZE; ++a) {
         if (s_patched[a] == s_original[a] || is_code_patch(a)) continue;
         g_rom[a] = want ? s_patched[a] : s_original[a];
@@ -217,6 +225,21 @@ int revival_post_reset_before_cheats(void)
     s_active = want;
     fprintf(stderr, "[revival] Operation REVIVAL %s\n", want ? "on" : "off");
     refresh_label();
+}
+
+int revival_restore_state(int active)
+{
+    active = active != 0;
+    if (active == s_active) return 1;
+    if (active && !s_patched) {
+        fprintf(stderr, "[revival] this state was made with Operation REVIVAL on, but its patch "
+                "file isn't loaded; the game data won't match\n");
+        return 0;
+    }
+    if (!s_patched) return 1;
+    btech_cheats_rom_release();
+    put_in_rom(active);
+    btech_cheats_post_reset();
     return 1;
 }
 

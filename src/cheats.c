@@ -78,6 +78,10 @@ static const RecompRuntimeUiItem s_items[CH_COUNT] = {
 };
 
 static int s_value[CH_COUNT];
+/* Rows that a code in cheats.txt turns on. Kept apart from s_value so they
+ * are not saved to cheats.ini and go away with "Codes from cheats.txt". */
+static int s_forced[CH_COUNT];
+static int val(int i) { return s_value[i] ? s_value[i] : (s_value[CH_CUSTOM] ? s_forced[i] : 0); }
 
 /* ------------------------------------------------------------------ */
 /* ROM data patches (Game Genie codes on data)                          */
@@ -125,10 +129,12 @@ static void init_rom_patches(void) {
 
 static void sync_rom_patches(void) {
     if (!s_rom_ready) return;
-    for (int i = 0; i < CH_COUNT; ++i)
-        if (s_rom_patches[i].addr) rom_patch_apply(&s_rom_patches[i], s_value[i] != 0);
-    /* Custom data codes: undo in reverse, so overlapping codes restore cleanly. */
+    /* Last in, first out: custom codes come out (in reverse) before the menu
+     * patches change, so a code on the same word as a menu cheat never saves
+     * the other's value as its original. */
     for (int i = s_custom_rom_count - 1; i >= 0; --i) rom_patch_apply(&s_custom_rom[i], 0);
+    for (int i = 0; i < CH_COUNT; ++i)
+        if (s_rom_patches[i].addr) rom_patch_apply(&s_rom_patches[i], val(i) != 0);
     if (s_value[CH_CUSTOM])
         for (int i = 0; i < s_custom_rom_count; ++i) rom_patch_apply(&s_custom_rom[i], 1);
 }
@@ -173,11 +179,11 @@ static int builtin_for_code(uint32_t addr, uint16_t value) {
         {0x010C7A, 0x6004, CH_KEEP_GUN, 1}, {0x004CD6, 0x0004, CH_MINES, 1},
     };
     for (size_t i = 0; i < sizeof k / sizeof k[0]; ++i)
-        if (k[i].addr == addr && k[i].value == value) { s_value[k[i].id] = k[i].choice; return 1; }
+        if (k[i].addr == addr && k[i].value == value) { s_forced[k[i].id] = k[i].choice; return 1; }
     if (addr == 0x00F3EA)
-        for (int i = 1; i < 7; ++i) if (s_lives_values[i] == value) { s_value[CH_START_LIVES] = i; return 1; }
+        for (int i = 1; i < 7; ++i) if (s_lives_values[i] == value) { s_forced[CH_START_LIVES] = i; return 1; }
     if (addr == 0x00F3F2)
-        for (int i = 1; i < 5; ++i) if (s_mission_values[i] == value) { s_value[CH_START_MISSION] = i; return 1; }
+        for (int i = 1; i < 5; ++i) if (s_mission_values[i] == value) { s_forced[CH_START_MISSION] = i; return 1; }
     return 0;
 }
 
@@ -187,6 +193,7 @@ static void load_custom_codes(const char *path) {
     if (s_rom_ready)
         for (int i = s_custom_rom_count - 1; i >= 0; --i) rom_patch_apply(&s_custom_rom[i], 0);
     s_custom_rom_count = s_custom_ram_count = 0;
+    memset(s_forced, 0, sizeof s_forced);
     FILE *f = fopen(path, "r");
     if (!f) return;
     char line[256]; int lineno = 0;
@@ -206,11 +213,16 @@ static void load_custom_codes(const char *path) {
         uint32_t addr; uint16_t value; unsigned a, v; char *colon = strchr(code, ':');
         if (colon && sscanf(code, "%x:%x", &a, &v) == 2) {
             /* Action Replay: 24-bit RAM address, 2 hex digits = byte, 4 = word. */
-            if ((a & 0xFF0000u) != 0xFF0000u || s_custom_ram_count >= MAX_CUSTOM) {
-                fprintf(stderr, "[cheats] cheats.txt:%d: %s is not a RAM code (FFxxxx:value)\n", lineno, code);
+            size_t digits = strlen(colon + 1);
+            int word = digits == 4;
+            if ((colon - code) != 6 || (a & 0xFF0000u) != 0xFF0000u || (digits != 2 && digits != 4) ||
+                strspn(colon + 1, "0123456789abcdefABCDEF") != digits || (word && (a & 1)) ||
+                s_custom_ram_count >= MAX_CUSTOM) {
+                fprintf(stderr, "[cheats] cheats.txt:%d: %s is not a RAM code (FFxxxx:xx or FFxxxx:xxxx, "
+                        "word codes at even addresses)\n", lineno, code);
                 continue;
             }
-            s_custom_ram[s_custom_ram_count++] = (RamCode){a, (uint16_t)v, strlen(colon + 1) > 2};
+            s_custom_ram[s_custom_ram_count++] = (RamCode){a, (uint16_t)v, word};
         } else if (gg_decode(code, &addr, &value)) {
             if (addr < 0x020000u) {
                 if (!builtin_for_code(addr, value))
@@ -253,7 +265,10 @@ int cheats_ui_set(const char *key, int v, int *accepted) {
     return 1;
 }
 
-static char s_txt_path[600];
+static char s_txt_path[1200];
+static char s_game_dir[1024];   /* with a trailing separator, or empty */
+
+void btech_cheats_set_game_dir(const char *dir) { snprintf(s_game_dir, sizeof s_game_dir, "%s", dir ? dir : ""); }
 /* Re-read cheats.txt when its row is switched on. */
 static int s_custom_loaded_for;
 
@@ -275,6 +290,16 @@ void cheats_ui_load(const char *path) {
     char *slash = strrchr(s_txt_path, '/'), *bslash = strrchr(s_txt_path, '\\');
     char *dir_end = slash > bslash ? slash : bslash;
     snprintf(dir_end ? dir_end + 1 : s_txt_path, sizeof s_txt_path - (size_t)(dir_end ? dir_end + 1 - s_txt_path : 0), "cheats.txt");
+    /* Not there (settings in the user profile): use one next to the game. */
+    if (s_game_dir[0]) {
+        FILE *t = fopen(s_txt_path, "r");
+        if (t) fclose(t);
+        else {
+            char alt[1200];
+            snprintf(alt, sizeof alt, "%scheats.txt", s_game_dir);
+            if ((t = fopen(alt, "r")) != NULL) { fclose(t); snprintf(s_txt_path, sizeof s_txt_path, "%s", alt); }
+        }
+    }
     if (s_value[CH_CUSTOM]) { load_custom_codes(s_txt_path); s_custom_loaded_for = 1; }
 }
 
@@ -306,7 +331,7 @@ int btech_cheats_instruction_hook(uint32_t pc) {
     /* Infinite ammo, AXYT-CA3Y: the BNE at $1E934 becomes BRA over
      * subq.w #1,(a0,d0.w). The BEQ at $1E92C still reaches the subq, so
      * only the path through $1E934 skips it. */
-    case 0x01E934: s_ammo_fallthrough = s_value[CH_INF_AMMO]; break;
+    case 0x01E934: s_ammo_fallthrough = val(CH_INF_AMMO); break;
     case 0x01E936:
         if (s_ammo_fallthrough) undo_save(&s_undo_ammo, g_cpu.A[0] + (uint32_t)(int16_t)g_cpu.D[0]);
         s_ammo_fallthrough = 0;
@@ -314,37 +339,37 @@ int btech_cheats_instruction_hook(uint32_t pc) {
     case 0x01E93A: s_ammo_fallthrough = 0; undo_restore(&s_undo_ammo); break;
     /* Infinite lives, AX7T-AA7L: skip subq.w #1,$FFCAC6. */
     case 0x00FBAA:
-        if (s_value[CH_INF_LIVES]) undo_save(&s_undo_lives, 0xFFCAC6);
+        if (val(CH_INF_LIVES)) undo_save(&s_undo_lives, 0xFFCAC6);
         break;
     case 0x00FBB0: undo_restore(&s_undo_lives); break;
     /* AMZT-CA4Y: skip add.w d0,$1C0(a1). */
     case 0x01EB54:
-        if (s_value[CH_NO_SHOT_DAMAGE]) undo_save(&s_undo_shot, g_cpu.A[1] + 0x1C0);
+        if (val(CH_NO_SHOT_DAMAGE)) undo_save(&s_undo_shot, g_cpu.A[1] + 0x1C0);
         break;
     case 0x01EB58: undo_restore(&s_undo_shot); break;
     /* AM0A-CA26: skip add.w d4,$1C0(a3). */
     case 0x01EC1C:
-        if (s_value[CH_NO_BUMP_DAMAGE] || revival_active()) undo_save(&s_undo_bump, g_cpu.A[3] + 0x1C0);
+        if (val(CH_NO_BUMP_DAMAGE) || revival_active()) undo_save(&s_undo_bump, g_cpu.A[3] + 0x1C0);
         break;
     case 0x01EC20: undo_restore(&s_undo_bump); break;
     /* ATGA-CA54: skip move.w #$FFFF,$1F6(a3). */
     case 0x010C7A:
-        if (s_value[CH_KEEP_GUN] || revival_active()) undo_save(&s_undo_gun, g_cpu.A[3] + 0x1F6);
+        if (val(CH_KEEP_GUN) || revival_active()) undo_save(&s_undo_gun, g_cpu.A[3] + 0x1F6);
         break;
     case 0x010C80: undo_restore(&s_undo_gun); break;
     /* Start lives, xx3T-AAHL: the immediate of move.w #3,$FFCAC6 at $F3E8. */
     case 0x00F3F0:
-        if (s_value[CH_START_LIVES]) m68k_write16(0xFFCAC6, s_lives_values[s_value[CH_START_LIVES]]);
+        if (val(CH_START_LIVES)) m68k_write16(0xFFCAC6, s_lives_values[val(CH_START_LIVES)]);
         break;
     /* Start mission, xx3T-AAHW: the immediate of move.w #1,$FFCB36 at $F3F0. */
     case 0x00F3F8:
-        if (s_value[CH_START_MISSION]) m68k_write16(0xFFCB36, s_mission_values[s_value[CH_START_MISSION]]);
+        if (val(CH_START_MISSION)) m68k_write16(0xFFCB36, s_mission_values[val(CH_START_MISSION)]);
         break;
     /* Mines everywhere, AVGA-AAG0: subi.w #$1E,d4 becomes ori.b #$1E,d4.
      * Pick the d4 for which the subi leaves the ori's result and flags
      * (BLE follows: ori.b sets N from bit 7 and never Z). */
     case 0x004CD6:
-        if (s_value[CH_MINES]) {
+        if (val(CH_MINES)) {
             /* d4 = moveq #0 + move.b, so its word is the byte. */
             uint32_t d4 = g_cpu.D[4], low = (d4 & 0xFFu) | 0x1Eu;
             uint32_t want = (low & 0x80u) ? 0x1Eu : low + 0x1Eu;   /* result 0 -> BLE taken */
@@ -372,6 +397,11 @@ void btech_cheats_rom_release(void) {
         if (s_rom_patches[i].addr) rom_patch_apply(&s_rom_patches[i], 0);
 }
 
+int btech_cheats_any(void) {
+    for (int i = 0; i < CH_COUNT; ++i) if (val(i)) return 1;
+    return 0;
+}
+
 void btech_cheats_frame(void) {
     if (s_value[CH_CUSTOM] && !s_custom_loaded_for) {
         load_custom_codes(s_txt_path);
@@ -380,13 +410,13 @@ void btech_cheats_frame(void) {
     } else if (!s_value[CH_CUSTOM]) {
         s_custom_loaded_for = 0;
     }
-    if (s_value[CH_PAR_TIME]) m68k_write16(0xFFCAFC, 0x09FF);
-    if (s_value[CH_PAR_ENERGY]) { m68k_write16(0xFFD43E, 0); m68k_write16(0xFFD424, 0); }
-    if (s_value[CH_PAR_LESS_DAMAGE]) m68k_write16(0xFFD424, 0);
-    if (s_value[CH_PAR_WEAPON_A]) m68k_write16(0xFFD45A, 0x0063);
-    if (s_value[CH_PAR_WEAPON_B]) m68k_write16(0xFFD45C, 0x03E7);
-    if (s_value[CH_PAR_WEAPON_C]) m68k_write16(0xFFD45E, 0x03E7);
-    if (s_value[CH_PAR_AMMO_FLAG]) m68k_write8(0xFFCAC3, 0x01);
+    if (val(CH_PAR_TIME)) m68k_write16(0xFFCAFC, 0x09FF);
+    if (val(CH_PAR_ENERGY)) { m68k_write16(0xFFD43E, 0); m68k_write16(0xFFD424, 0); }
+    if (val(CH_PAR_LESS_DAMAGE)) m68k_write16(0xFFD424, 0);
+    if (val(CH_PAR_WEAPON_A)) m68k_write16(0xFFD45A, 0x0063);
+    if (val(CH_PAR_WEAPON_B)) m68k_write16(0xFFD45C, 0x03E7);
+    if (val(CH_PAR_WEAPON_C)) m68k_write16(0xFFD45E, 0x03E7);
+    if (val(CH_PAR_AMMO_FLAG)) m68k_write8(0xFFCAC3, 0x01);
     if (s_value[CH_CUSTOM])
         for (int i = 0; i < s_custom_ram_count; ++i) {
             if (s_custom_ram[i].word) m68k_write16(s_custom_ram[i].addr, s_custom_ram[i].value);

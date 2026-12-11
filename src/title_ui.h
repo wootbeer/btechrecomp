@@ -6,6 +6,7 @@
 #define BTECH_TITLE_UI_H
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdint.h>
 #include "recomp_runtime_ui.h"
 
@@ -18,6 +19,13 @@ int title_ui_get(const char *key, int *out);
 int title_ui_set(const char *key, int v, int *accepted);
 /* An ACTION row was chosen; 1 when it is a title row. */
 int title_ui_action(const char *key);
+/* Once a frame, menu open or not. */
+void title_ui_tick(void);
+/* The end of a save-state file (runner_save/load_state_file). */
+int title_state_write(FILE *f);
+int title_state_read(FILE *f);
+/* Credits for the launcher's Credits page and System > About. */
+const char *title_credits_text(void);
 /* Every window event, before the runner handles it; `ui` is the Esc menu.
  * Return 1 to swallow the event. */
 union SDL_Event;

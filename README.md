@@ -57,6 +57,28 @@ Generated C goes in the build directory and is never committed. The ROM is read,
 
 See [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md) for command-line options, portable mode and Add to Steam, and [STATUS.md](STATUS.md) for progress and [docs/MODS.md](docs/MODS.md) for optional mods such as Operation REVIVAL.
 
+## Credits
+
+By **wootbeer**: https://github.com/wootbeer
+
+- **Original game:** BattleTech: A Game of Armored Combat (Sega Genesis, 1994), © FASA Corporation / Extreme Entertainment Group.
+- **Framework:** [segagenesisrecomp](https://github.com/mstan/segagenesisrecomp), recomp-ui, and the 68000 and Z80 recompiler cores, by Matthew Stanley ([mstan](https://github.com/mstan)).
+- **Libraries:**
+  - ymfm (Aaron Giles)
+  - Z80 emulator (Nicolas Allemand)
+  - clowncommon (Clownacy)
+  - xxHash (Yann Collet)
+  - minicoro
+  - rbengine contributors
+  - SDL
+  - Dear ImGui
+- **Mods, codes and art:**
+  - Operation REVIVAL by Vikfield (romhacking.net hack #4240), used only with your own copy of its patch.
+  - The Game Genie and Action Replay codes published by the game's players.
+  - Steam artwork from SteamGridDB and its contributors.
+
+The same credits are in the launcher's **Credits** page and in the Esc menu under **System > About**, which opens the GitHub page.
+
 ## License
 
 The game is © 1994 FASA Corporation / Extreme Entertainment Group. BattleTech is a trademark of its owners. The framework is licensed separately; see `segagenesisrecomp/LICENSE.md`.

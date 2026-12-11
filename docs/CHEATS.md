@@ -42,8 +42,9 @@ instruction.
 
 ## Your own codes: cheats.txt
 
-Turn on **Codes from cheats.txt** and put one code per line in `cheats.txt`
-next to the game. `#` starts a comment.
+Turn on **Codes from cheats.txt** and put one code per line in `cheats.txt`.
+It is read from the settings folder (beside `cheats.ini`), or, if there is
+none there, from next to the game. `#` starts a comment.
 
 ```
 FFCAFC:09FF     # Action Replay: 4 hex digits write a word, 2 write a byte
@@ -51,10 +52,12 @@ FFCAFC:09FF     # Action Replay: 4 hex digits write a word, 2 write a byte
 AXYT-CA3Y       # Game Genie on code: only the ones in the table above
 ```
 
-- Action Replay codes must be RAM addresses (FFxxxx). They are written every frame.
+- Action Replay codes must be RAM addresses: `FFxxxx:xx` writes a byte,
+  `FFxxxx:xxxx` a word (at an even address). They are written every frame.
 - Game Genie codes on data (address $020000 and up) patch the ROM image.
 - Game Genie codes on code (below $020000) only work if they are in the table
-  above; they turn on that menu row. Others are reported in the log and ignored.
+  above; they work as that menu row while "Codes from cheats.txt" is on (the
+  row itself isn't changed or saved). Others are reported in the log and ignored.
 
 `C3BT-AA5A` ("Mission Select infinite lives") is one of those. It patches $004360,
 which is not a lives routine in this ROM. It is probably for another revision.

@@ -394,7 +394,12 @@ int screen_filter_draw(SDL_Renderer *renderer, const uint32_t *pixels,
         if (!s_texture) return 0;
         SDL_SetTextureScaleMode(s_texture, SDL_ScaleModeLinear);
     }
-    if (SDL_UpdateTexture(s_texture, NULL, b_out.p, ow * (int)sizeof(uint32_t)) != 0) return 0;
+    if (SDL_UpdateTexture(s_texture, NULL, b_out.p, ow * (int)sizeof(uint32_t)) != 0) {
+        /* A lost device (driver reset) leaves the texture dead: make a new one next frame. */
+        SDL_DestroyTexture(s_texture);
+        s_texture = NULL;
+        return 0;
+    }
     return SDL_RenderCopy(renderer, s_texture, NULL, NULL) == 0;
 }
 

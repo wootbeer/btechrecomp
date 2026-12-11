@@ -159,6 +159,50 @@ A review of every title-added file found these, all fixed:
 
   Checked: with "Machine gun holds 999" on, the machine gun now starts at 999 instead of 350.
 
+## Round 12 — About/Credits, Reset game, and a second gap check (2026-12-11)
+
+- **About and credits:**
+  - The launcher's Credits page now has text; the runner never passed any before.
+  - New Esc menu row **System > About: by wootbeer**, which opens https://github.com/wootbeer.
+  - New README "Credits" section.
+- **System > Reset game:** restores the engine's power-on snapshot (the one a netplay rematch uses). Checked: 300 frames after a reset, RAM and the screenshot match a fresh start byte for byte, and REVIVAL is put back. "Reset to apply" for mods now works without restarting.
+- **REVIVAL state follows loaded states:**
+  - Rewind and the power-on snapshot carry it through `GameSpec.rb_state_save/load`.
+  - Save-state files end with a `BTMODS1` marker; older files still load.
+  - Loading a state made with REVIVAL on, while it is off, puts the hack's data back. If the patch file is missing, the log says so.
+- **Netplay guard:** online play is refused while cheats or REVIVAL are on. Torso aim is ignored during a match and while watching a replay. Netplay is not built into this title yet.
+- **Gap-check fixes:**
+  - **Cheats:**
+    - A cheats.txt code on the same word as a menu cheat broke the saved original. Patches are now undone last in, first out.
+    - Rows that cheats.txt codes turn on are no longer saved, and they go away with "Codes from cheats.txt".
+    - cheats.txt is also read from next to the game.
+    - Stricter Action Replay parsing.
+  - **Input:**
+    - The 5-second pad-capture timeout now runs every frame. It never fired on the Gamepad page before.
+    - A key or button already in use is swapped.
+    - F1–F12, Esc and Android Back can't be bound.
+    - Delete clears a binding, so Backspace (Mode) can be bound again.
+    - Only player 1's pad binds.
+    - The deadzone minimum is 5%.
+    - Back + Start opens the Esc menu from a controller.
+    - WASD respects player 1's device and keys that are already bound.
+  - **Screen filters:** the texture is remade after a GPU device reset. The menu says filters are off above 1x internal resolution.
+  - **Build:** the configure step re-patched and reset the submodule on every run, because of a per-patch reverse check. It now compares a fingerprint of the tree.
+  - **Portable mode:** a game started by Flatpak Steam is no longer treated as a Flatpak build. A macOS `.app` keeps its files out of the bundle.
+  - **Add to Steam:**
+    - Tarball builds are added through `run.sh`.
+    - macOS finds its own program file.
+    - The first `shortcuts.vdf` backup is kept.
+    - Downloads run curl/wget without a shell, in a `mkdtemp` folder; a TMPDIR with `$(...)` could run commands before.
+    - An unreadable file is never overwritten.
+    - One bad account no longer stops the others.
+    - An existing entry keeps its Steam id.
+    - A Flatpak Steam process is found by name.
+    - The worker catches exceptions.
+- **Not fixed (noted):**
+  - Diagnostic replays don't record torso aim, so a replay of a session that used stick or mouse aim can drift.
+  - Filters are skipped on high-refresh fallback frames.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.

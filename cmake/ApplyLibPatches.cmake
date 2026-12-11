@@ -40,24 +40,25 @@ function(btech_apply_lib_patches submodule)
         message(FATAL_ERROR "Couldn't find the Git folder of ${dir}:\n${error}")
     endif()
     set(stamp "${git_dir}/btech-lib-patches.txt")
+    # The tree's fingerprint: its changes from the submodule's own commit.
+    # Checking each patch in reverse doesn't work once later patches change
+    # lines an earlier one touched, so compare what the tree holds instead.
+    macro(btech_tree_fingerprint out)
+        execute_process(
+            COMMAND ${git} diff HEAD --binary
+            WORKING_DIRECTORY "${dir}"
+            RESULT_VARIABLE fp_result OUTPUT_VARIABLE fp_diff ERROR_QUIET)
+        execute_process(
+            COMMAND ${git} status --porcelain --untracked-files=all
+            WORKING_DIRECTORY "${dir}"
+            OUTPUT_VARIABLE fp_status ERROR_QUIET)
+        string(SHA256 ${out} "${fp_diff}\n--\n${fp_status}")
+    endmacro()
     if (EXISTS "${stamp}")
         file(READ "${stamp}" applied)
-        if (applied STREQUAL state)
-            # Same set; still check it's in the tree (a checkout or submodule update undoes it).
-            set(all_in_tree TRUE)
-            foreach(patch IN LISTS patches)
-                execute_process(
-                    COMMAND ${git} apply --ignore-whitespace --reverse --check "${patch}"
-                    WORKING_DIRECTORY "${dir}"
-                    RESULT_VARIABLE result OUTPUT_QUIET ERROR_QUIET)
-                if (NOT result EQUAL 0)
-                    set(all_in_tree FALSE)
-                    break()
-                endif()
-            endforeach()
-            if (all_in_tree)
-                return()
-            endif()
+        btech_tree_fingerprint(tree)
+        if (fp_result EQUAL 0 AND applied STREQUAL "${state}tree ${tree}\n")
+            return()   # same patches, and the tree still holds exactly them
         endif()
     endif()
 
@@ -87,5 +88,6 @@ function(btech_apply_lib_patches submodule)
         endif()
         message(STATUS "Applied ${patch} to ${dir}")
     endforeach()
-    file(WRITE "${stamp}" "${state}")
+    btech_tree_fingerprint(tree)
+    file(WRITE "${stamp}" "${state}tree ${tree}\n")
 endfunction()

@@ -13,4 +13,7 @@ int btech_cheats_instruction_hook(uint32_t pc);
 void btech_cheats_post_reset(void);
 void btech_cheats_rom_release(void);
 void btech_cheats_frame(void);
+int btech_cheats_any(void);   /* any cheat on */
+/* Folder of the game (trailing separator): cheats.txt may sit there too. */
+void btech_cheats_set_game_dir(const char *dir);
 #endif

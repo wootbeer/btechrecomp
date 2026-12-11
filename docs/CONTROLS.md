@@ -9,7 +9,7 @@ Two modern options are in the Esc menu under **Controls** (saved to `controls.in
 | Option | Default | What it does |
 |---|---|---|
 | Right stick aims the torso | On | Dual-stick play. Left stick walks the legs, right stick points the torso (and the guns). Let go and, after half a second, the torso turns back to the legs. |
-| Mouse and WASD | Off | WASD walks the legs, the mouse cursor aims the torso. Left / right / middle click are A / B / C. The cursor becomes a crosshair. |
+| Mouse and WASD | Off | WASD walks the legs, the mouse cursor aims the torso. Left / right / middle click are A / B / C. The cursor becomes a crosshair. WASD works only while player 1 uses the keyboard, and skips any of W, A, S, D bound to a button. |
 
 The keyboard and pad bindings from the launcher still apply as well.
 
@@ -21,16 +21,20 @@ Press **Esc** in game for the menu, then **Input**:
 |---|---|
 | Player 1 uses | None, keyboard, gamepad, or both |
 | Controller type | 3-button or 6-button Genesis pad (BattleTech uses 3-button) |
-| Stick deadzone | How far the left stick moves before it counts |
-| Keyboard keys | One row per Genesis button. Select it, then press the key. Esc or any pad button cancels, Backspace clears. |
-| Gamepad buttons | The same for the pad: press a button, or push a stick or trigger. Esc cancels, and so does waiting 5 seconds (for a Steam Deck with no keyboard). |
+| Stick deadzone | How far the left stick moves before it counts (5-90%) |
+| Keyboard keys | One row per Genesis button. Select it, then press the key. Esc or any pad button cancels, Delete clears. F1-F12 are kept for the game's own shortcuts. |
+| Gamepad buttons | The same for player 1's pad: press a button, or push a stick or trigger. Esc cancels, and so does waiting 5 seconds (for a Steam Deck with no keyboard). Delete clears. |
 | Reset player 1 controls | Back to the defaults |
+
+A key or button that another Genesis button already uses is swapped: that
+button gets the old one.
 
 Changes take effect at once and are saved to `settings.ini`, the same file
 the launcher uses, so the launcher shows them too.
 
 With the menu open, the pad's d-pad moves, A selects and B or Start goes back.
-The menu itself opens with Esc on the keyboard.
+The menu opens with Esc on the keyboard, or with **Back + Start** together on
+a controller (Back is View / Select / the ⧉ button on a Steam Deck).
 
 **Video** also has **Integer scaling** and **Skip the launcher** (start with
 `--launcher` to get the launcher back).

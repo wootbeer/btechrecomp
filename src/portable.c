@@ -22,6 +22,7 @@
 #include "title_ui.h"
 #include "save_file.h"
 #include "revival.h"
+#include "cheats.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -61,6 +62,19 @@ static int write_marker(const char *path)
     return fclose(f) == 0;
 }
 
+/* The game's own folder is read-only: it is itself the Flatpak (installed
+ * under /app) or sits inside a macOS .app. A game merely started by Flatpak Steam also sees FLATPAK_ID,
+ * but its folder is the player's. */
+static int sealed_install(const char *exe_dir)
+{
+    if (!exe_dir) return 0;
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (strncmp(exe_dir, "/app/", 5) == 0) return 1;
+#endif
+    /* Inside a macOS .app: writing there breaks the bundle's signature. */
+    return strstr(exe_dir, ".app/Contents/") != NULL;
+}
+
 int title_data_dir(const char *exe_dir, char *out, size_t size)
 {
 #ifdef __ANDROID__
@@ -70,7 +84,7 @@ int title_data_dir(const char *exe_dir, char *out, size_t size)
 #endif
     /* Flatpak: the game's folder isn't the player's to write. (An AppImage's
      * folder is: the runner's exe folder is where the .AppImage file sits.) */
-    int sealed = getenv("FLATPAK_ID") != NULL;
+    int sealed = sealed_install(exe_dir);
     char path[1024], profile[700];
     snprintf(path, sizeof path, "%sportable.txt", exe_dir);
     if (!sealed && exists(path)) return 0;                 /* portable: the game's folder */
@@ -123,7 +137,7 @@ static int writable_logs(const char *base)
 const char *title_logs_base(const char *exe_dir, const char *data_dir)
 {
     if (s_logs_base[0]) return s_logs_base;
-    int sealed = getenv("FLATPAK_ID") != NULL;
+    int sealed = sealed_install(exe_dir);
 #ifdef __ANDROID__
     sealed = 1;
 #endif
@@ -141,6 +155,7 @@ const char *title_logs_base(const char *exe_dir, const char *data_dir)
 void title_logs_open(const char *exe_dir, const char *data_dir)
 {
     revival_set_dirs(exe_dir, data_dir);   /* where to look for the REVIVAL .ips */
+    btech_cheats_set_game_dir(exe_dir);   /* cheats.txt may sit next to the game */
     const char *base = title_logs_base(exe_dir, data_dir);
     char dir[1100], path[1200];
     snprintf(dir, sizeof dir, "%s/logs", base);

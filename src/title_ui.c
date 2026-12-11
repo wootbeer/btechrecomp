@@ -8,6 +8,7 @@
 #include "input_ui.h"
 #include "steam.h"
 #include "revival.h"
+#include <SDL2/SDL.h>
 
 static RecompRuntimeUiItem s_items[TITLE_UI_MAX_ITEMS];
 static size_t s_count;
@@ -28,6 +29,35 @@ static void refresh_steam_label(void)
     else snprintf(s_steam_label, sizeof s_steam_label, "Add to Steam: %s", message);
 }
 
+/* System > About: credits, and a link to the author's GitHub page. */
+#define BTECH_AUTHOR_URL "https://github.com/wootbeer"
+static const char s_credits[] =
+    "BattleTech: A Game of Armored Combat, recompiled for PC\n"
+    "by wootbeer - " BTECH_AUTHOR_URL "\n"
+    "Project page: https://github.com/wootbeer/btechrecomp\n"
+    "\n"
+    "ORIGINAL GAME\n"
+    "BattleTech: A Game of Armored Combat (Sega Genesis, 1994). "
+    "(c) FASA Corporation / Extreme Entertainment Group. BattleTech is a trademark of its owners. "
+    "This is an unofficial fan project; no game data is included.\n"
+    "\n"
+    "BUILT ON\n"
+    "segagenesisrecomp, recomp-ui and the 68000 and Z80 recompiler cores by Matthew Stanley (mstan) - https://github.com/mstan\n"
+    "ymfm by Aaron Giles; Z80 emulator by Nicolas Allemand; clowncommon by Clownacy; "
+    "xxHash by Yann Collet; minicoro; rbengine contributors; SDL; Dear ImGui.\n"
+    "\n"
+    "MODS, CODES AND ART\n"
+    "Operation REVIVAL by Vikfield (romhacking.net hack #4240), used only with your own copy of its patch.\n"
+    "Game Genie and Action Replay codes as published by the game's players.\n"
+    "Steam artwork from SteamGridDB and its contributors.\n"
+    "\n"
+    "Full license texts are in the licenses folder of release builds.";
+
+const char *title_credits_text(void) { return s_credits; }
+
+static const RecompRuntimeUiItem s_about_item = {"about.open", "System", "About: by wootbeer (opens GitHub)",
+    s_credits, RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
+
 size_t title_ui_items(const RecompRuntimeUiItem **items)
 {
     if (!s_count) {
@@ -43,6 +73,7 @@ size_t title_ui_items(const RecompRuntimeUiItem **items)
 #ifndef __ANDROID__   /* no Steam on Android */
         if (s_count < TITLE_UI_MAX_ITEMS) s_items[s_count++] = s_steam_item;
 #endif
+        if (s_count < TITLE_UI_MAX_ITEMS) s_items[s_count++] = s_about_item;
     }
     *items = s_items;
     return s_count;
@@ -63,7 +94,42 @@ int title_ui_action(const char *key)
         refresh_steam_label();
         return 1;
     }
+    if (!strcmp(key, "about.open")) {
+        if (SDL_OpenURL(BTECH_AUTHOR_URL) != 0)
+            fprintf(stderr, "[about] could not open %s: %s\n", BTECH_AUTHOR_URL, SDL_GetError());
+        return 1;
+    }
     return input_ui_action(key);
+}
+
+/* Save-state files end with "BTMODS1" and a flags byte (bit 0: Operation
+ * REVIVAL in the ROM), so loading one puts the ROM data it was made with
+ * back. Older files without it still load. */
+static const char k_state_magic[8] = "BTMODS1";
+
+int title_state_write(FILE *f)
+{
+    return fwrite(k_state_magic, 1, sizeof k_state_magic, f) == sizeof k_state_magic &&
+           fputc(revival_active() ? 1 : 0, f) != EOF;
+}
+
+int title_state_read(FILE *f)
+{
+    char magic[sizeof k_state_magic];
+    int c = fgetc(f);
+    if (c == EOF) return 1;                      /* an older file: nothing to restore */
+    magic[0] = (char)c;
+    if (fread(magic + 1, 1, sizeof magic - 1, f) != sizeof magic - 1 ||
+        memcmp(magic, k_state_magic, sizeof magic) != 0) return 0;
+    int flags = fgetc(f);
+    if (flags == EOF || fgetc(f) != EOF) return 0;
+    revival_restore_state(flags & 1);
+    return 1;
+}
+
+void title_ui_tick(void)
+{
+    input_ui_tick();
 }
 
 int title_ui_event(const union SDL_Event *ev, RecompRuntimeUi *ui)

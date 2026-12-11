@@ -55,7 +55,7 @@ Run `--list-settings` to see each setting's current value. The ids:
 | `controls.right_stick_aim`, `controls.mouse_keys` | on/off ([CONTROLS.md](CONTROLS.md)) |
 | `input.p1.device` | None, Keyboard, Gamepad, Keyboard and gamepad |
 | `input.p1.pad_type` | 3-button, 6-button |
-| `input.p1.deadzone` | 0-90 |
+| `input.p1.deadzone` | 5-90 |
 | `cheats.*` | see `--list-settings` and [CHEATS.md](CHEATS.md) |
 | `mods.revival` | on/off: Operation REVIVAL, applied at the next reset ([MODS.md](MODS.md)) |
 
@@ -76,7 +76,7 @@ The game keeps its settings, cheats, battery saves and save states in one of two
 
 To move between the two, copy the `.ini` files, `saves/` and `states/` across.
 
-`GENESIS_USER_DIR` still overrides both. AppImage and Flatpak builds always use the profile folder.
+`GENESIS_USER_DIR` still overrides both. A Flatpak build of the game always uses the profile folder, and so does a macOS `.app`. An AppImage works like the tarball: `portable.txt` goes next to the `.AppImage` file. (A game merely started by Flatpak Steam is not a Flatpak build.)
 
 ## Logs
 
@@ -105,7 +105,9 @@ When reporting a problem, zip the whole `logs` folder.
 **System > Add to Steam** in the Esc menu, or `--add-to-steam`, adds the game to Steam as a non-Steam game. It works for every Steam account on the machine.
 
 - If Steam is running, the menu option closes it, waits for it to exit, writes the shortcut and opens Steam again. `--add-to-steam` does the same.
-- Running it again updates the entry; it doesn't add a second one. The first change backs up `shortcuts.vdf` as `shortcuts.vdf.btech-backup`.
+- Running it again updates the entry; it doesn't add a second one, and keeps its Steam id, launch options and collections. The first change backs up `shortcuts.vdf` as `shortcuts.vdf.btech-backup`, and later runs keep that first backup.
+- A tarball build is added through its `run.sh`, so its bundled libraries are used.
+- If one Steam account's files can't be read or written, the others are still done and the message says which failed.
 - If the game folder moves, run it again: Steam identifies the shortcut by the program's path.
 
 Artwork is not shipped with the game. Steam's cover, wide capsule and banner are made from:

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -33,7 +34,12 @@
 #include <urlmon.h>
 #else
 #include <csignal>
+#include <fcntl.h>
+#include <sys/wait.h>
 #include <unistd.h>
+#endif
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
 #endif
 
 #include <SDL2/SDL.h>
@@ -214,6 +220,8 @@ namespace {
 
     // --- This copy and Steam ---------------------------------------------------
 
+    std::string utf8(const fs::path& path);
+
     fs::path this_exe() {
 #if defined(_WIN32)
         std::wstring buffer(MAX_PATH, L'\0');
@@ -225,14 +233,31 @@ namespace {
             }
             buffer.resize(buffer.size() * 2);
         }
+#elif defined(__APPLE__)
+        uint32_t size = 0;
+        _NSGetExecutablePath(nullptr, &size);
+        std::string buffer(size, '\0');
+        if (size == 0 || _NSGetExecutablePath(buffer.data(), &size) != 0) return {};
+        std::error_code ec;
+        fs::path path = fs::canonical(buffer.c_str(), ec);
+        return ec ? fs::path(buffer.c_str()) : path;
 #else
+        std::error_code ec;
+        fs::path self = fs::read_symlink("/proc/self/exe", ec);
         // The AppImage itself, not the program inside it (mounted at a
-        // different place each run).
-        if (const char* appimage = std::getenv("APPIMAGE")) {
+        // different place each run). Only when this program is the one
+        // inside it: an AppImage front end can pass its own APPIMAGE on.
+        const char* appimage = std::getenv("APPIMAGE");
+        const char* appdir = std::getenv("APPDIR");
+        if (appimage && appdir && appdir[0] && !self.empty() &&
+            utf8(self).rfind(std::string(appdir) + "/", 0) == 0) {
             return fs::path(appimage);
         }
-        std::error_code ec;
-        return fs::read_symlink("/proc/self/exe", ec);
+        // A tar build starts through run.sh, which puts its lib/ on the path.
+        if (!self.empty() && fs::exists(self.parent_path() / "run.sh", ec)) {
+            return self.parent_path() / "run.sh";
+        }
+        return self;
 #endif
     }
 
@@ -270,10 +295,41 @@ namespace {
     }
 #endif
 
-    std::vector<uint8_t> read_file(const fs::path& path) {
+    std::vector<uint8_t> read_file(const fs::path& path, bool* ok = nullptr) {
         std::ifstream file(path, std::ios::binary);
-        return std::vector<uint8_t>((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        if (ok) {
+            std::error_code ec;
+            auto size = fs::file_size(path, ec);
+            *ok = file.is_open() && !file.bad() && !ec && size == data.size();
+        }
+        return data;
     }
+
+#if !defined(_WIN32)
+    // Runs a program (no shell) with the AppImage's libraries off its path
+    // and its output dropped; true when it exits 0.
+    bool run_quietly(std::vector<std::string> args) {
+        std::vector<char*> argv;
+        for (std::string& a : args) argv.push_back(a.data());
+        argv.push_back(nullptr);
+        pid_t pid = fork();
+        if (pid < 0) return false;
+        if (pid == 0) {
+            unsetenv("LD_LIBRARY_PATH");
+            unsetenv("LD_PRELOAD");
+            int null = open("/dev/null", O_RDWR);
+            if (null >= 0) { dup2(null, 1); dup2(null, 2); }
+            execvp(argv[0], argv.data());
+            _exit(127);
+        }
+        int status = 0;
+        while (waitpid(pid, &status, 0) < 0) {
+            if (errno != EINTR) return false;
+        }
+        return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    }
+#endif
 
     // Downloads `url` (empty on failure).
     std::vector<uint8_t> download(const std::string& url) {
@@ -284,11 +340,21 @@ namespace {
             return {};
         }
 #else
-        if (ec || tmp.empty() || utf8(tmp).find('\'') != std::string::npos) {
-            tmp = "/tmp";   // the shell command quotes paths with '...'
+        if (ec || tmp.empty()) {
+            tmp = "/tmp";
         }
+        // A private folder (mkdtemp): nobody can plant a link at the file's name.
+        std::string pattern = utf8(tmp / "btech-art-XXXXXX");
+        if (mkdtemp(pattern.data()) == nullptr) {
+            return {};
+        }
+        fs::path folder = pattern;
 #endif
+#if defined(_WIN32)
         fs::path temp = tmp / ("btech-art-" + std::to_string(std::hash<std::string>{}(url)));
+#else
+        fs::path temp = folder / "art";
+#endif
 #if defined(_WIN32)
         std::wstring wide_url(url.begin(), url.end());
         if (URLDownloadToFileW(nullptr, wide_url.c_str(), temp.c_str(), 0, nullptr) != S_OK) {
@@ -296,16 +362,20 @@ namespace {
         }
 #else
         // The system's curl (or wget), without the AppImage's bundled
-        // libraries on its path. The URLs are this file's own constants.
+        // libraries on its path.
         std::string out = utf8(temp);
-        std::string command = "env -u LD_LIBRARY_PATH -u LD_PRELOAD sh -c \"curl -fsSL --max-time 30 -o '" + out + "' '" + url +
-                              "' || wget -q -T 30 -O '" + out + "' '" + url + "'\" >/dev/null 2>&1";
-        if (std::system(command.c_str()) != 0) {
+        if (!run_quietly({ "curl", "-fsSL", "--max-time", "30", "-o", out, url }) &&
+            !run_quietly({ "wget", "-q", "-T", "30", "-O", out, url })) {
+            fs::remove_all(folder, ec);
             return {};
         }
 #endif
         std::vector<uint8_t> data = read_file(temp);
+#if defined(_WIN32)
         fs::remove(temp, ec);
+#else
+        fs::remove_all(folder, ec);
+#endif
         return data;
     }
 
@@ -515,6 +585,18 @@ bool btech_steam::steam_running() {
             return true;   // no /proc to ask, or it is Steam
         }
     }
+    // Flatpak Steam's pid file holds its pid inside the sandbox, which means
+    // nothing out here: look for Steam's main process ("steam") by name.
+    std::error_code ec;
+    for (fs::directory_iterator it("/proc", ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string pid = it->path().filename().string();
+        if (!numeric(pid)) continue;
+        std::ifstream comm(it->path() / "comm");
+        std::string name;
+        if (std::getline(comm, name) && name == "steam") {
+            return true;
+        }
+    }
     return false;
 #endif
 }
@@ -544,11 +626,22 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
         return result;
     }
     std::string exe_field = quoted(exe);
+    // The program itself (a tar build's Exe is its run.sh): the icon, and
+    // the Exe of entries an earlier version made.
+    fs::path binary = exe;
+#if !defined(_WIN32) && !defined(__APPLE__)
+    if (exe.filename() == "run.sh") {
+        std::error_code self_ec;
+        fs::path self = fs::read_symlink("/proc/self/exe", self_ec);
+        if (!self.empty()) binary = self;
+    }
+#endif
+    std::string old_exe_field = quoted(binary);
     std::string start_dir = quoted(exe.parent_path());
     uint32_t app_id = crc32(exe_field + kAppName) | 0x80000000u;
 
     struct Picture {
-        std::string name;
+        std::string suffix;   // after the app id
         std::vector<uint8_t> data;
     };
     std::vector<Picture> pictures;
@@ -582,13 +675,18 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
             continue;
         }
         Image image = compose(source, piece.width, piece.height);
-        Picture picture{ std::to_string(app_id) + piece.suffix + ".jpg", {} };
+        Picture picture{ std::string(piece.suffix) + ".jpg", {} };
         if (stbi_write_jpg_to_func(append_bytes, &picture.data, image.width, image.height, 3, image.rgb.data(), 92)) {
             pictures.push_back(std::move(picture));
         }
     }
 
+    std::string first_error;
     for (const std::string& account : where.accounts) {
+        // One account's trouble doesn't stop the others.
+        auto fail = [&](const std::string& text) {
+            if (first_error.empty()) first_error = text;
+        };
         fs::path config = where.root / "userdata" / account / "config";
         fs::path file = config / "shortcuts.vdf";
         std::error_code ec;
@@ -597,13 +695,15 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
         Node root;
         Node* shortcuts = nullptr;
         if (fs::exists(file, ec)) {
-            std::vector<uint8_t> data = read_file(file);
+            bool read_ok = false;
+            std::vector<uint8_t> data = read_file(file, &read_ok);
             size_t pos = 0;
-            if (!data.empty() && !read_map(data, pos, root)) {
-                result.error = "Steam's shortcut list (" + utf8(file) + ") couldn't be read, so it was left alone.";
-                return result;
+            if (!read_ok || (!data.empty() && !read_map(data, pos, root))) {
+                fail("Steam's shortcut list (" + utf8(file) + ") couldn't be read, so it was left alone.");
+                continue;
             }
-            fs::copy_file(file, config / "shortcuts.vdf.btech-backup", fs::copy_options::overwrite_existing, ec);
+            // The player's own file, from before the first change: kept.
+            fs::copy_file(file, config / "shortcuts.vdf.btech-backup", fs::copy_options::skip_existing, ec);
         }
         shortcuts = root.find("shortcuts");
         if (shortcuts == nullptr) {
@@ -620,18 +720,26 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
             if (exe_node == nullptr) {
                 exe_node = existing.find("exe");
             }
-            if (exe_node != nullptr && exe_node->text == exe_field) {
+            if (exe_node != nullptr && (exe_node->text == exe_field || exe_node->text == old_exe_field)) {
                 entry = &existing;
                 break;
             }
         }
         bool added = entry == nullptr;
+        uint32_t entry_id = app_id;
         if (!added) {
             // Keep what the player set in Steam (launch options, collections,
-            // last played); refresh only what identifies this copy.
-            for (Node fresh : { int_node("appid", app_id), string_node("AppName", kAppName),
+            // last played, and the id their artwork and play time hang on);
+            // refresh only what identifies this copy.
+            if (Node* id = entry->find("appid")) {
+                if (id->type == kInt32) {
+                    entry_id = (uint32_t)id->raw[0] | (uint32_t)id->raw[1] << 8 |
+                               (uint32_t)id->raw[2] << 16 | (uint32_t)id->raw[3] << 24;
+                }
+            }
+            for (Node fresh : { int_node("appid", entry_id), string_node("AppName", kAppName),
                                 string_node("Exe", exe_field), string_node("StartDir", start_dir),
-                                string_node("icon", utf8(exe)) }) {
+                                string_node("icon", utf8(binary)) }) {
                 Node* old = entry->find(fresh.key);
                 if (old == nullptr) {
                     // Older Steam files spell some keys in lower case.
@@ -666,7 +774,7 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
             string_node("AppName", kAppName),
             string_node("Exe", exe_field),
             string_node("StartDir", start_dir),
-            string_node("icon", utf8(exe)),
+            string_node("icon", utf8(binary)),
             string_node("ShortcutPath", ""),
             string_node("LaunchOptions", ""),
             int_node("IsHidden", 0),
@@ -688,14 +796,14 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
             std::ofstream stream(temp, std::ios::binary | std::ios::trunc);
             stream.write(reinterpret_cast<const char*>(out.data()), (std::streamsize)out.size());
             if (!stream) {
-                result.error = "Couldn't write " + utf8(temp) + ".";
-                return result;
+                fail("Couldn't write " + utf8(temp) + ".");
+                continue;
             }
         }
         fs::rename(temp, file, ec);
         if (ec) {
-            result.error = "Couldn't replace " + utf8(file) + ": " + ec.message();
-            return result;
+            fail("Couldn't replace " + utf8(file) + ": " + ec.message());
+            continue;
         }
         result.added = result.added || added;
         result.accounts++;
@@ -704,15 +812,16 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
         fs::create_directories(grid, ec);
         int saved = 0;
         for (const Picture& picture : pictures) {
-            std::ofstream stream(grid / picture.name, std::ios::binary | std::ios::trunc);
+            std::ofstream stream(grid / (std::to_string(entry_id) + picture.suffix), std::ios::binary | std::ios::trunc);
             stream.write(reinterpret_cast<const char*>(picture.data.data()), (std::streamsize)picture.data.size());
             if (stream) {
                 saved++;
             }
         }
-        result.art = saved;
+        result.art = std::max(result.art, saved);
     }
-    result.ok = true;
+    result.ok = result.accounts > 0 || first_error.empty();
+    result.error = first_error;
     return result;
 }
 
@@ -769,7 +878,7 @@ namespace {
             std::snprintf(text, sizeof text, "%s Steam (%d account%s, %d picture%s).",
                           result.added ? "Added to" : "Updated in", result.accounts,
                           result.accounts == 1 ? "" : "s", result.art, result.art == 1 ? "" : "s");
-            set_message(text);
+            set_message(result.error.empty() ? std::string(text) : std::string(text) + " " + result.error);
         }
         if (was_running) {
             btech_steam::open_steam();
@@ -794,10 +903,23 @@ extern "C" int btech_steam_start(void) {
     }
     join_worker();   // a finished earlier job
     delete g_worker;
-    g_worker = new std::thread([] {
-        run_job();
+    try {
+        g_worker = new std::thread([] {
+            try {
+                run_job();
+            } catch (const std::exception& e) {
+                set_message(std::string("Couldn't add the game to Steam: ") + e.what());
+            } catch (...) {
+                set_message("Couldn't add the game to Steam.");
+            }
+            g_state = BTECH_STEAM_DONE;
+        });
+    } catch (...) {
+        g_worker = nullptr;
+        set_message("Couldn't start adding the game to Steam.");
         g_state = BTECH_STEAM_DONE;
-    });
+        return 0;
+    }
     return 1;
 }
 
