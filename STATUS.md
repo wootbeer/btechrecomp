@@ -202,10 +202,20 @@ A review of every title-added file found these, all fixed:
 - **Torso aim in bug-report replays:** the right-stick or mouse aim is worked out once per tick, when input is collected, and stored in `GenesisSimInput.title_aim`. That field uses the struct's 2 padding bytes, so the size stays 20 and snapshots are unchanged. The replay writes it as an 18th column on each `I` row (patch 0003); rows without the column still load.
   - Checked: with the torso swung around every 40 frames, all 3866 frames of a recorded replay matched on playback. With the column stripped from a copy, it diverged at frame 40, the first aimed frame. An old-style replay with no aim column played all 901 frames.
   - Playing a replay back needs a non-portable data folder, for example `GENESIS_USER_DIR=/some/dir BattleTechRecomp --rom <rom> --replay-diagnostic <file>`.
-- **Not fixed (noted):** filters are skipped on high-refresh fallback frames.
+- **Not fixed (noted):** filters are skipped on high-refresh fallback frames (fixed in round 13).
+
+## Round 13 — Steam Deck package, filter fix, labeled disassembly (2026-12-11)
+
+- **Steam Deck / Linux package:** `tools/build_deck.sh <rom>` builds inside the Steam Runtime "sniper" SDK (Docker) and writes `BattleTechRecomp-linux-x86_64.tar.gz`. The tarball bundles SDL and its other libraries in `lib/`; graphics, audio and system libraries come from the machine. The highest glibc symbol it needs is 2.30.
+  - Checked: the tarball ran on a current Arch Linux (glibc 2.44, the SteamOS base) and showed the opening screen. A from-scratch `build_deck.sh` run also passed.
+- **Screen filters** now also apply to the plain frames the high-refresh mode shows when it has no in-between frame. BattleTech never makes in-between frames, so this changes nothing visible here.
+- **Labeled disassembly:** [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md) maps the program flow, mission end codes, about 70 RAM variables and the mech/object structs. [game/annotations.csv](game/annotations.csv) names 224 routines (80 confirmed, 135 likely, 9 guesses).
+  - The generated C now carries these names as comments; 223 of the 224 appear (the other is a loop label inside a function).
+  - `tools/m68dis.py` is the disassembler used.
 
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
 2. Play through later missions by hand and watch `floor_coverage.toml` (should stay empty).
-3. Start a labeled disassembly (`docs/DISASSEMBLIES.md` in the framework) to name RAM and routines.
+3. Extend the disassembly: name the map-object and enemy-behaviour tables (see the open questions in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md)).
+4. Android build (later). Keep new code platform-neutral.

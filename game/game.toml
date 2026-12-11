@@ -1,5 +1,8 @@
 [game]
 output_prefix = "btech"
+# Code labels (names show as comments above generated functions); see docs/DISASSEMBLY.md.
+# The recompiler runs from this folder, so the path is relative to game/.
+annotations = "annotations.csv"
 jump_table_autodiscovery = true
 discovery_files = ["btech_tables.toml"]
 
