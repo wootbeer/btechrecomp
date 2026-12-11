@@ -39,7 +39,7 @@ Or, from any drive (the framework's script refuses build folders on C:):
 
 `build.ps1` puts `C:\msys64\mingw64\bin` on PATH, checks the tools and builds to `..\build\btech`.
 
-The program is `..\build\btech\bin\BattleTechRecomp.exe`. Linux works the same way with GCC/Clang, SDL2 and OpenGL development packages. The build is incremental: run the same command again after changes. See [segagenesisrecomp/docs/BUILDING.md](https://github.com/mstan/segagenesisrecomp/blob/main/docs/BUILDING.md) for profiles and packaging.
+The program is `..\build\btech\bin\BattleTechRecomp.exe`. Linux works the same way with GCC/Clang, SDL2 and OpenGL development packages. For a Linux / Steam Deck release, run `tools/build_deck.sh <rom>` instead (Docker; see [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md#steam-deck)). The build is incremental: run the same command again after changes. See [segagenesisrecomp/docs/BUILDING.md](https://github.com/mstan/segagenesisrecomp/blob/main/docs/BUILDING.md) for profiles and packaging.
 
 Generated C goes in the build directory and is never committed. The ROM is read, never copied into the tree.
 

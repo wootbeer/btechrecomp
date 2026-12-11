@@ -206,3 +206,31 @@ diff --git a/runner/main.c b/runner/main.c
          /* Tick the input script (if loaded). RAM read helpers route
           * through clownmdemu's main RAM via emu_read8/16 â€” same
           * accessors the cmd_server uses. Auto-exit if the script
+@@ -4583,6 +4633,7 @@
+             s_frame_texture_filtered ? NULL : &upload_rect;
+         SDL_Texture *frame_texture = texture;
+         int base_upload_pending=0;
++        int plain_picture=0;   /* btechrecomp: the frame texture holds just present_src */
+         if(s_hd_requested&&!ui_open&&!netplay_peer_view_active()&&!s_video_frame.owner) {
+             if(!hd_checked){hd_gpu=genesis_hd_gpu_create(renderer,texture);hd_checked=1;
+                 if(!hd_gpu)fprintf(stderr,"[HD_GPU] unavailable; native presentation retained\n");}
+@@ -4663,8 +4714,10 @@
+                  * before a fractional slot replaces only its active area. */
+                 SDL_UpdateTexture(texture, base_upload_rect, present_src,
+                                   MAX_SCREEN_WIDTH * (int)sizeof(uint32_t));
++                plain_picture=1;
+             } else {
+                 base_upload_pending=1;
++                plain_picture=1;
+             }
+             peer_view_was_active = peer_view_is_active;
+         }
+@@ -4736,7 +4789,7 @@
+                 SDL_UpdateTexture(texture,base_upload_rect,present_src,s_frame_stride*(int)sizeof(uint32_t));
+             /* Screen filters draw the plain game picture; the F1 menu and
+              * other composed views stay unfiltered so they remain legible. */
+-            if(!(base_upload_pending && !ui_open && src.x==0 && src.y==0 &&
++            if(!(plain_picture && !ui_open && src.x==0 && src.y==0 &&
+                  screen_filter_draw(renderer,present_src,src.w,src.h,s_frame_stride)))
+                 SDL_RenderCopy(renderer,frame_texture,&src,NULL);
+             Uint64 now=SDL_GetPerformanceCounter();

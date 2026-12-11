@@ -94,7 +94,8 @@ When reporting a problem, zip the whole `logs` folder.
 
 ## Steam Deck
 
-- **Running it:** use the Linux AppImage, or the tarball's `run.sh` (`package_title.py --platform linux`). Both bundle every library except glibc. The Deck's glibc must be at least as new as the build machine's, so build release packages on an older base: Ubuntu 22.04, or the Steam Runtime 3 "sniper" SDK container.
+- **Running it:** unpack `BattleTechRecomp-linux-x86_64.tar.gz` anywhere in your home folder and start `run.sh` (Add to Steam points Steam at it). The tarball needs only glibc 2.30 or newer, which SteamOS and any current desktop Linux have. It bundles SDL and the other libraries, and takes the graphics driver, Wayland, X11, ALSA and D-Bus libraries from the system, because those must match the machine.
+- **Building that tarball:** `tools/build_deck.sh <rom> [output-dir]` builds and packages it inside Valve's Steam Runtime 3 "sniper" SDK container (Debian 11, glibc 2.31). It needs Docker. The first run also builds a Python 3.12 for the container, in about 2 minutes. `tools/package_linux.sh` is the packaging half. The framework's own `package_title.py` only packages its owner's repositories, so it isn't used here.
 - **First run:** the game starts borderless fullscreen (Steam sets `SteamDeck=1`). Change this under Esc > Video, or with `--windowed`.
 - **Adding it to Steam:** do this in **Desktop Mode** (Esc > System > Add to Steam, or `--add-to-steam`), then return to Game Mode. In Game Mode, Steam is the whole session and can't be closed, so the game refuses and says to switch to Desktop Mode. It also refuses when it was started from Steam.
 - **Controls:** the Deck's controls reach the game as a standard gamepad. The right stick aims the torso, as on any pad ([CONTROLS.md](CONTROLS.md)).
