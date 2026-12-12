@@ -2,7 +2,7 @@
 
 A labeled map of the 68000 program in **BattleTech: A Game of Armored Combat (USA)**
 (ROM CRC32 `409E5D14`, 2 MB). Code labels are in [`game/annotations.csv`](../game/annotations.csv)
-(632 labels: 122 confirmed, 457 likely, 53 guesses; every recompiled function is named). This page explains how the program fits together,
+(632 labels: 127 confirmed, 463 likely, 42 guesses; every recompiled function is named). This page explains how the program fits together,
 lists the important RAM, and says how the map was made.
 
 Confidence: **confirmed** = checked at run time or unambiguous in the code; **likely** = strong evidence
@@ -439,6 +439,14 @@ continuations after `Z80CmdBegin`, shared tails and exits, alternate entries (`Q
 `PauseDrawPage` (it draws every pause page, the radar included). `WaitStartPress` is called by `PauseScreen`
 (the first passes missed pc-relative calls). Two oddities in the original code, not the recompiler:
 `PaletteFlashFade` writes each colour one word too far, and `MechJumpJets` clears its trigger before testing it.
+The first is a real bug with an optional fix (Esc > Fixes, `src/fixes.c`); the second is a cut feature (no mech
+is ever given jet fuel).
+
+Easy guesses checked afterwards: by run, `PaletteFlashFade` (A/B palette dumps), `RecordFrameM0` (writing
+`$FF057D` starts the countdown) and `PlayObjectiveJingle` (`$FF4EE8` set when the radar site falls); by code,
+`ObjNegateScaleY`, `Mission1TileTrigger`, `ResetMapScrollZoom`, `DetectPad2`, `ClearPlanesAndScroll`,
+`TraceFirstTarget` (note corrected: it starts from the first empty cell) and `MechTurnAllowed`, renamed
+`MechDirectionHeld` (it reports a held d-pad direction, not every 16th frame).
 
 Open questions: the exact sprites of the aircraft entries (`$403A8`, `$40488`) and of `$3FDF0`; what sets
 `$FF057D` (mission index 0 record callback); which mechs use poses `$A` and `$C` (`MechPoseASprites`,

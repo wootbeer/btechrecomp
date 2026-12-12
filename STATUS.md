@@ -254,6 +254,16 @@ A review of every title-added file found these, all fixed:
     - `MechJumpJets` clears a register before testing it, so its take-off branch never runs.
   - Checked: every label sits on a recompiled instruction, and names and addresses are unique. All 631 function names appear in the generated C.
 
+## Round 17 — optional bug fix; easy guesses checked (2026-12-12)
+
+- **Esc > Fixes:** a new section of optional fixes for bugs in the original game, off by default (`fixes.ini`, or `--fixes.palette_flash=on`). The first fixes the red flash (Rasalhague assembly plant destroyed too early). The original writes each colour into the next slot and corrupts the palette it fades back to.
+  - Checked by A/B palette dumps: with the fix all 64 colours flash and fade back cleanly. With it off, nothing changes from the cartridge.
+  - A fix that is on turns off online play, like cheats.
+- **Jump jets** are not offered as a fix. The routine never reads a button and no mech ever gets jet fuel, so it is a cut feature.
+- **Easy guesses:** 11 checked, by one short run or by reading the code. Labels: 127 confirmed, 463 likely, 42 guesses.
+  - Two notes were wrong and are corrected. `MechTurnAllowed` is now `MechDirectionHeld`.
+  - The remaining guesses need real digging (AI pathing, map building numbering, mech poses) and are left as they are.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and difficulty against a trusted emulator. `tools/coverage_sweep.py` also runs on Windows (it opens windows there).
