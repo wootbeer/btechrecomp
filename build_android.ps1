@@ -2,6 +2,8 @@
 #
 #   .\build_android.ps1 -Rom C:\dev\battletech.md
 #   .\build_android.ps1 -Rom C:\dev\battletech.md -Install     # also adb install to a phone
+#   .\build_android.ps1 -Rom C:\dev\battletech.md -SigningFile C:\Users\you\android-keys\btech.properties
+#                                                     # signed release APK (see README)
 #
 # Needs MSYS2 MinGW64 (the same packages as build.ps1) and Android Studio with, in
 # SDK Manager: Android SDK Platform 35, SDK Build-Tools 35.0.0, NDK 27.1.12297006
@@ -15,6 +17,7 @@ param(
     [string]$Jdk,
     [string]$MinGW = 'C:\msys64\mingw64\bin',
     [int]$Jobs = [Environment]::ProcessorCount,
+    [string]$SigningFile,
     [switch]$Install
 )
 $ErrorActionPreference = 'Stop'
@@ -81,8 +84,10 @@ foreach ($tool in 'cmake', 'ninja', 'gcc', 'g++', 'python') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Write-Error "$tool not found on PATH." }
 }
 
+$extra = @()
+if ($SigningFile) { $extra = @('--signing', $SigningFile) }
 & python (Join-Path $PSScriptRoot 'tools\android_build.py') --rom $Rom --build-dir $BuildDir `
-    --android-sdk $Sdk --android-abi $Abi --profile $Profile --jobs $Jobs
+    --android-sdk $Sdk --android-abi $Abi --profile $Profile --jobs $Jobs @extra
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $apk = Get-ChildItem -Filter 'BattleTechRecomp-android-*.apk' $BuildDir | Sort-Object LastWriteTime | Select-Object -Last 1

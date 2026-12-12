@@ -69,7 +69,25 @@ python3 segagenesisrecomp/tools/build_title.py --title . --rom /path/to/battlete
 .\build_android.ps1 -Rom C:\path\to\battletech.md -Install
 ```
 
-It writes `build\android\BattleTechRecomp-android-arm64.apk`. `-Install` puts it on a phone connected by USB. On other systems use `python3 tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk "$ANDROID_HOME"` with Java 17 to 23.
+It writes `build\android\BattleTechRecomp-android-arm64.apk`. `-Install` puts it on a phone connected by USB.
+
+To release an APK it has to be signed with your own key. Make the key once, keep it outside the project folder and back it up: without it you can't publish updates that install over the old version.
+
+```powershell
+mkdir $HOME\android-keys
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore $HOME\android-keys\btech.jks -alias btech -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then make `$HOME\android-keys\btech.properties` with:
+
+```
+storeFile=btech.jks
+storePassword=<your password>
+keyAlias=btech
+keyPassword=<your password>
+```
+
+and build with `-SigningFile $HOME\android-keys\btech.properties`. That builds the release version. On other systems use `python3 tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk "$ANDROID_HOME"` with Java 17 to 23.
 
 **Before a release:** `python3 tools/coverage_sweep.py <bin folder> <rom>` plays every mission and ending and checks that all of it runs as recompiled code.
 

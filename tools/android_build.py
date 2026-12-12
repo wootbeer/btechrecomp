@@ -1,6 +1,7 @@
 """Build the BattleTech Recomp Android APK.
 
     python tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk <sdk>
+    ... --signing <file>    a signed release APK (see README, Android)
 
 Calls the engine's build_android.py like build_title.py --platform android does,
 but without its refusal of build folders on C:. build_android.ps1 uses this.
@@ -25,7 +26,16 @@ def main():
     ap.add_argument('--profile', choices=('quick', 'review', 'release'), default='quick')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 3)
     ap.add_argument('--cache-dir', type=Path)
+    ap.add_argument('--signing', type=Path, help='signing .properties file; builds a signed release APK')
     args = ap.parse_args()
+    if args.signing:
+        signing = args.signing.resolve(strict=True)
+        if TITLE in signing.parents:
+            sys.exit('Keep the signing file and keystore outside the project folder.')
+        os.environ['GENESIS_SIGNING_PROPERTIES'] = str(signing)
+        args.profile = 'release'
+    elif args.profile == 'release':
+        sys.exit('A release APK needs --signing, or it is left unsigned and won\'t install.')
     rom = args.rom.resolve(strict=True)
     build = args.build_dir.resolve()
     build.mkdir(parents=True, exist_ok=True)
