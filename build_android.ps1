@@ -6,7 +6,7 @@
 # Needs MSYS2 MinGW64 (the same packages as build.ps1) and Android Studio with, in
 # SDK Manager: Android SDK Platform 35, SDK Build-Tools 35.0.0, NDK 27.1.12297006
 # and Android SDK Platform-Tools. Gradle 8.11.1 is downloaded on first run.
-# Java 17+ is taken from Android Studio (jbr) unless -Jdk is given.
+# Needs Java 17-23 (Gradle 8.11.1's limit); found automatically unless -Jdk is given.
 param(
     [Parameter(Mandatory = $true)][string]$Rom,
     [string]$BuildDir = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build\btech-android'),
@@ -23,8 +23,9 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path (Join-Path $MinGW 'gcc.exe'))) {
     Write-Error "MinGW64 GCC not found in $MinGW. Install MSYS2 and the packages listed in build.ps1, or pass -MinGW <folder>."
 }
-# The Android Gradle plugin needs Java 17+. Use -Jdk, else Android Studio's own
-# Java, else JAVA_HOME, else any Java in ~\.jdks: the first that is 17 or newer.
+# The Android Gradle plugin needs Java 17+, and Gradle 8.11.1 runs on Java 23 at
+# most. Use -Jdk, else the first Java 17-23 among Android Studio's own, JAVA_HOME,
+# ~\.jdks and the usual JDK install folders.
 function Get-JavaMajor([string]$home_) {
     if (-not $home_ -or -not (Test-Path (Join-Path $home_ 'bin\java.exe'))) { return 0 }
     $release = Join-Path $home_ 'release'
@@ -38,18 +39,21 @@ function Get-JavaMajor([string]$home_) {
 if ($Jdk) {
     $candidates = @($Jdk)
 } else {
+    $roots = @((Join-Path $HOME '.jdks'), 'C:\Program Files\Eclipse Adoptium', 'C:\Program Files\Java',
+        'C:\Program Files\Microsoft', 'C:\Program Files\Zulu', 'C:\Program Files\Amazon Corretto')
     $candidates = @('C:\Program Files\Android\Android Studio\jbr', $env:JAVA_HOME) +
-        @(Get-ChildItem (Join-Path $HOME '.jdks') -Directory -ErrorAction SilentlyContinue | ForEach-Object FullName)
+        @($roots | ForEach-Object { Get-ChildItem $_ -Directory -ErrorAction SilentlyContinue } | ForEach-Object FullName)
 }
 $found = $null
 foreach ($c in $candidates) {
     $v = Get-JavaMajor $c
-    if ($v -ge 17) { $found = $c; break }
-    if ($c -and $v -gt 0) { Write-Host "Skipping Java $v at $c (Java 17 or newer is needed)" }
+    if ($v -ge 17 -and $v -le 23) { $found = $c; break }
+    if ($c -and $v -gt 0) { Write-Host "Skipping Java $v at $c (Java 17 to 23 is needed)" }
 }
 if (-not $found) {
-    Write-Error ("No Java 17 or newer found in: " + (($candidates | Where-Object { $_ }) -join ', ') +
-        ". Install Android Studio or a JDK 17+, or pass -Jdk <folder>.")
+    Write-Error ("No Java 17 to 23 found. Install JDK 21, e.g.:`n" +
+        "  winget install EclipseAdoptium.Temurin.21.JDK`n" +
+        "or pass -Jdk <folder>.")
 }
 $Jdk = $found
 Write-Host "Using Java $(Get-JavaMajor $Jdk) at $Jdk"
