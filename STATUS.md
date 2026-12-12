@@ -213,9 +213,20 @@ A review of every title-added file found these, all fixed:
   - The generated C now carries these names as comments; 223 of the 224 appear (the other is a loop label inside a function).
   - `tools/m68dis.py` is the disassembler used.
 
+## Round 14 — every mission and ending runs native (2026-12-12)
+
+- **Coverage sweep:** `tools/coverage_sweep.py <game folder> <rom>` plays the whole game headless at turbo speed and checks the logs. Missions are ended by writing the end-of-mission variables, so it tests code paths, not difficulty. It covers:
+  - all five missions won in a row, through each debrief and password to the ending credits and back to the title;
+  - mission 1 lost each of the four ways (destroyed on the last life, Star Captain, timer, bomb), each with its cutscene and failure text;
+  - a two-player game won;
+  - the password screen, with `STJNNN` entered, starting mission 2.
+  - Result: all seven runs had 0 interpreted 68000 and Z80 instructions and 0 floor runs. `floor_coverage.toml` stays empty.
+- **Missions mapped to planets:** Alshain (grassland), Rasalhague (desert, timer), Ridderkerk (arctic, ice), Avon (jungle, bomb), then a swamp mission. The table is in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md). The "Starting mission" cheat now shows these names (`--cheats.start_mission=2` still works).
+- The two-player mode is co-op in one mech: one player drives and the other aims.
+
 ## Next
 
-1. Windows build and play-test by hand. Check the music and sound effects, controls and the first mission against a trusted emulator.
-2. Play through later missions by hand and watch `floor_coverage.toml` (should stay empty).
+1. Windows build and play-test by hand. Check the music and sound effects, controls and difficulty against a trusted emulator. `tools/coverage_sweep.py` also runs on Windows (it opens windows there).
+2. A real Steam Deck test of the Linux tarball.
 3. Extend the disassembly: name the map-object and enemy-behaviour tables (see the open questions in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md)).
 4. Android build (later). Keep new code platform-neutral.

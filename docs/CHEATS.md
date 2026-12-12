@@ -71,7 +71,7 @@ These are part of the game and work as they do on a Genesis:
 |---|---|
 | Play as the enemy mech | On the Tiburon screen press Down, A, X, then enter XTRM3K as a password |
 | Infinite ammo | BRN521 |
-| Mission 2 / 3 / 4 / 5 | STJNNN / GRBCHV / BBYLND / BMBRMN |
+| Mission 2 / 3 / 4 / 5 (Rasalhague / Ridderkerk / Avon / swamp) | STJNNN / GRBCHV / BBYLND / BMBRMN |
 
 The other published passwords (M1R0G3, MKWFLL, 65C816, B1GBND, FSPRNG, YHWX11,
 RCSDN3, R1CHRD, BLLTCH, MCHLCS) are for the SNES version.

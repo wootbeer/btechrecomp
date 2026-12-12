@@ -43,7 +43,7 @@ static const char *const s_lives_names[] = {"Normal (3)", "1", "2", "4", "5", "7
 static const uint16_t s_lives_values[] = {0, 1, 2, 4, 5, 7, 9};
 /* The Game Genie codes for the start mission write 0/2/3/4 where the game
  * writes 1. The names are the published ones. */
-static const char *const s_mission_names[] = {"Normal (1)", "Mission 2", "Mission 3", "Mission 4", "Mission 5"};
+static const char *const s_mission_names[] = {"Normal: Alshain (1)", "Rasalhague (2)", "Ridderkerk (3)", "Avon (4)", "Swamp (5)"};
 static const uint16_t s_mission_values[] = {0, 0x0000, 0x0003, 0x0002, 0x0004};
 
 #define BOOL_ROW(key, label, desc) {key, "Cheats", label, desc, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL}

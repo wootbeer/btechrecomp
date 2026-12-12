@@ -62,8 +62,18 @@ waiting for `$FFFF0004` to change.
 | 3 | Mission timer ran out | `$00A654` |
 | 5 | Bomb timer ran out | `$00954C` |
 
-Mission index `$FFCB36` (0-4) is not the play order: a new game starts at **1** (first mission,
-Alshain); the starting-mission cheat values 0, 3, 2, 4 load the 2nd-5th missions.
+Mission index `$FFCB36` (0-4) is not the play order. Checked by playing each one (briefing text and
+debrief screens):
+
+| Play order | `$FFCB36` | Planet / setting | Goal | Password | Special rule |
+|---|---|---|---|---|---|
+| 1 | 1 | Alshain, grassland | Four installations of the Draconis Combine | (new game) | - |
+| 2 | 0 | Rasalhague, desert | Rasalhague operation | `STJNNN` | Countdown timer (end code 3) |
+| 3 | 3 | Ridderkerk, arctic | FedCom's Nais research centre and base | `GRBCHV` | Ice: sliding on tiles listed at `$9458` |
+| 4 | 2 | Avon, jungle | Drop ship plant behind a stone wall | `BBYLND` | Fuel-air bomb countdown (end code 5) |
+| 5 | 4 | Swamp (planet not named) | Recover the giftake DNA canisters | `BMBRMN` | Slow walk on tiles listed at `$966E` |
+
+After mission 5 the index goes negative and the ending runs.
 
 ## RAM map
 
@@ -263,6 +273,9 @@ Tools:
   `ASSERT_RAM*`. From power-on, START presses at 1500 frames and then every 120-200 frames reach the
   first mission at about frame 3500.
 
+- `python3 tools/coverage_sweep.py <game folder> <rom>`: plays every mission, ending and failure path
+  and checks that all of it ran as native code; its input scripts are a starting point for new runs.
+
 Method:
 
 1. Read a routine in the listing, note the RAM and struct offsets it touches, and name it from what it
@@ -284,4 +297,4 @@ How the labels are used:
 
 Open questions: the Table A map-object handlers and Table D enemy behaviours are not yet named; what
 `$FFF3EC` (handlers run twice) is for; the leg animation routine `$00E2EA`; end code 4 (handled, never
-set); and which mission index is which planet beyond mission 1.
+set).
