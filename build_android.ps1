@@ -6,13 +6,14 @@
 # Needs MSYS2 MinGW64 (the same packages as build.ps1) and Android Studio with, in
 # SDK Manager: Android SDK Platform 35, SDK Build-Tools 35.0.0, NDK 27.1.12297006
 # and Android SDK Platform-Tools. Gradle 8.11.1 is downloaded on first run.
+# Java 17+ is taken from Android Studio (jbr) unless -Jdk is given.
 param(
     [Parameter(Mandatory = $true)][string]$Rom,
     [string]$BuildDir = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build\btech-android'),
     [ValidateSet('quick', 'review', 'release')][string]$Profile = 'quick',
     [ValidateSet('arm64-v8a', 'armeabi-v7a', 'x86_64')][string]$Abi = 'arm64-v8a',
     [string]$Sdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }),
-    [string]$Jdk = $(if ($env:JAVA_HOME) { $env:JAVA_HOME } else { 'C:\Program Files\Android\Android Studio\jbr' }),
+    [string]$Jdk,
     [string]$MinGW = 'C:\msys64\mingw64\bin',
     [int]$Jobs = [Environment]::ProcessorCount,
     [switch]$Install
@@ -22,9 +23,36 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path (Join-Path $MinGW 'gcc.exe'))) {
     Write-Error "MinGW64 GCC not found in $MinGW. Install MSYS2 and the packages listed in build.ps1, or pass -MinGW <folder>."
 }
-if (-not (Test-Path (Join-Path $Jdk 'bin\java.exe'))) {
-    Write-Error "Java not found in $Jdk\bin. Pass -Jdk <folder> (Android Studio ships one in its 'jbr' folder)."
+# The Android Gradle plugin needs Java 17+. Use -Jdk, else Android Studio's own
+# Java, else JAVA_HOME, else any Java in ~\.jdks: the first that is 17 or newer.
+function Get-JavaMajor([string]$home_) {
+    if (-not $home_ -or -not (Test-Path (Join-Path $home_ 'bin\java.exe'))) { return 0 }
+    $release = Join-Path $home_ 'release'
+    if (-not (Test-Path $release)) { return 0 }
+    $line = Select-String -Path $release -Pattern '^JAVA_VERSION="([0-9]+)(\.([0-9]+))?' | Select-Object -First 1
+    if (-not $line) { return 0 }
+    $major = [int]$line.Matches[0].Groups[1].Value
+    if ($major -eq 1) { $major = [int]$line.Matches[0].Groups[3].Value }   # 1.8 -> 8
+    return $major
 }
+if ($Jdk) {
+    $candidates = @($Jdk)
+} else {
+    $candidates = @('C:\Program Files\Android\Android Studio\jbr', $env:JAVA_HOME) +
+        @(Get-ChildItem (Join-Path $HOME '.jdks') -Directory -ErrorAction SilentlyContinue | ForEach-Object FullName)
+}
+$found = $null
+foreach ($c in $candidates) {
+    $v = Get-JavaMajor $c
+    if ($v -ge 17) { $found = $c; break }
+    if ($c -and $v -gt 0) { Write-Host "Skipping Java $v at $c (Java 17 or newer is needed)" }
+}
+if (-not $found) {
+    Write-Error ("No Java 17 or newer found in: " + (($candidates | Where-Object { $_ }) -join ', ') +
+        ". Install Android Studio or a JDK 17+, or pass -Jdk <folder>.")
+}
+$Jdk = $found
+Write-Host "Using Java $(Get-JavaMajor $Jdk) at $Jdk"
 $missing = @()
 foreach ($item in @(
         @('platforms\android-35', 'Android SDK Platform 35 (SDK Platforms tab)'),
