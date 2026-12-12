@@ -34,7 +34,7 @@ state button uses unbinds the state button.
 Save and load start unbound, so LB and RB are free for the game (earlier
 versions used them; Reset player 1 controls or Unbind all three drops them
 from an existing `settings.ini`). Rewind starts on Back + right stick click.
-States are always in the menu's **System** page, and on F5-F8 on a keyboard.
+States are always in the menu's **System** page; on a keyboard F7 opens the save states and F8 rewind.
 
 Changes take effect at once and are saved to `settings.ini`, the same file
 the launcher uses, so the launcher shows them too.

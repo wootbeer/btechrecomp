@@ -167,7 +167,7 @@ static void build_items(void)
             "Select, then press player 1's pad button for this. That button then does only this, not a game button. Esc cancels (or wait 5 seconds), Delete unbinds.",
             RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
     s_items[IN_SC_CLEAR] = (RecompRuntimeUiItem){"input.p1.state_clear", "Input/State buttons", "Unbind all three",
-        "Free these buttons for the game. Save and load states from System in this menu, or F5 to F8 on a keyboard.",
+        "Free these buttons for the game. Save and load states from System in this menu, or F7 (states) and F8 (rewind) on a keyboard.",
         RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
     refresh_labels();
 }
