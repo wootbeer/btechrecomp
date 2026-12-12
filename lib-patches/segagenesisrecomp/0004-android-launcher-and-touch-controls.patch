@@ -1,5 +1,5 @@
 diff --git a/platform/android/java/org/genesisrecompiled/GameActivity.java b/platform/android/java/org/genesisrecompiled/GameActivity.java
-index 93a8989..d2a5b60 100644
+index 93a8989..88056cd 100644
 --- a/platform/android/java/org/genesisrecompiled/GameActivity.java
 +++ b/platform/android/java/org/genesisrecompiled/GameActivity.java
 @@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicReference;
@@ -43,12 +43,15 @@ index 93a8989..d2a5b60 100644
          key(pad,"Up",KeyEvent.KEYCODE_DPAD_UP,Gravity.BOTTOM|Gravity.LEFT,60,110);
          key(pad,"Down",KeyEvent.KEYCODE_DPAD_DOWN,Gravity.BOTTOM|Gravity.LEFT,60,0);
          key(pad,"Left",KeyEvent.KEYCODE_DPAD_LEFT,Gravity.BOTTOM|Gravity.LEFT,0,55);
-@@ -293,10 +297,62 @@ public final class GameActivity extends SDLActivity {
+@@ -293,13 +297,71 @@ public final class GameActivity extends SDLActivity {
          key(pad,"B",KeyEvent.KEYCODE_X,Gravity.BOTTOM|Gravity.RIGHT,70,55);
          key(pad,"C",KeyEvent.KEYCODE_C,Gravity.BOTTOM|Gravity.RIGHT,0,90);
          key(pad,"Start",KeyEvent.KEYCODE_ENTER,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,0);
 -        key(pad,"Menu",KeyEvent.KEYCODE_ESCAPE,Gravity.TOP|Gravity.LEFT,0,0);
 +        menuKey(pad);
++        // Hold Turbo to fast-forward (Tab on PC); Rewind opens the rewind browser (F8 on PC).
++        key(pad,"Turbo",KeyEvent.KEYCODE_TAB,Gravity.TOP|Gravity.RIGHT,0,0,80);
++        key(pad,"Rewind",KeyEvent.KEYCODE_F8,Gravity.TOP|Gravity.RIGHT,88,0,80);
          addContentView(overlay,new FrameLayout.LayoutParams(-1,-1));
      }
      private int dp(int value) { return (int)(value*getResources().getDisplayMetrics().density+.5f); }
@@ -105,8 +108,15 @@ index 93a8989..d2a5b60 100644
 +        return super.dispatchGenericMotionEvent(event);
 +    }
      private void key(FrameLayout pad,String text,int code,int gravity,int side,int bottom) {
++        key(pad,text,code,gravity,side,bottom,64);
++    }
++    private void key(FrameLayout pad,String text,int code,int gravity,int side,int bottom,int width) {
          Button button=new Button(this);button.setText(text);button.setAlpha(.5f);button.setFocusable(false);
-         FrameLayout.LayoutParams pos=new FrameLayout.LayoutParams(dp(64),dp(52),gravity);
+-        FrameLayout.LayoutParams pos=new FrameLayout.LayoutParams(dp(64),dp(52),gravity);
++        FrameLayout.LayoutParams pos=new FrameLayout.LayoutParams(dp(width),dp(52),gravity);
+         if((gravity&Gravity.HORIZONTAL_GRAVITY_MASK)==Gravity.RIGHT)pos.rightMargin=dp(side);
+         else pos.leftMargin=dp(side);
+         pos.bottomMargin=dp(bottom);pad.addView(button,pos);
 diff --git a/platform/android/java/org/genesisrecompiled/SetupActivity.java b/platform/android/java/org/genesisrecompiled/SetupActivity.java
 index 2476e7b..a79c8ce 100644
 --- a/platform/android/java/org/genesisrecompiled/SetupActivity.java

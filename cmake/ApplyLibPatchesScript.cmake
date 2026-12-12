@@ -5,3 +5,4 @@
 get_filename_component(CMAKE_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 include("${CMAKE_CURRENT_LIST_DIR}/ApplyLibPatches.cmake")
 btech_apply_lib_patches(segagenesisrecomp)
+btech_apply_lib_patches(recomp-ui)

@@ -1,0 +1,18 @@
+--- a/runner/main.c
++++ b/runner/main.c
+@@ -512,11 +512,10 @@
+             if(owner)return 1;
+             owner=1;touch=ev->tfinger.touchId;finger=ev->tfinger.fingerId;
+         } else if(owner!=1 || touch!=ev->tfinger.touchId || finger!=ev->tfinger.fingerId)return 1;
+-        if(ev->type!=SDL_FINGERMOTION) {
+-            if(ev->type==SDL_FINGERUP)owner=0;
+-            recomp_runtime_ui_handle_pointer(ui,width,height,(int)(ev->tfinger.x*width),
+-                (int)(ev->tfinger.y*height),ev->type==SDL_FINGERDOWN);
+-        }
++        /* Motion too, so a swipe scrolls the menu (btechrecomp). */
++        if(ev->type==SDL_FINGERUP)owner=0;
++        recomp_runtime_ui_handle_pointer(ui,width,height,(int)(ev->tfinger.x*width),
++            (int)(ev->tfinger.y*height),ev->type!=SDL_FINGERUP);
+         return 1;
+     }
+     if(ev->type==SDL_MOUSEBUTTONDOWN || ev->type==SDL_MOUSEBUTTONUP || ev->type==SDL_MOUSEMOTION) {

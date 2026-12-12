@@ -1,0 +1,113 @@
+diff --git a/src/common/recomp_runtime_ui.c b/src/common/recomp_runtime_ui.c
+index 90c5529..2717b5d 100644
+--- a/src/common/recomp_runtime_ui.c
++++ b/src/common/recomp_runtime_ui.c
+@@ -281,6 +281,7 @@ void recomp_runtime_ui_open(RecompRuntimeUi *ui) {
+     if (!ui) return;
+     ui->in_section = 0;
+     ui->row_index = 0;
++    ui->scroll_active = 0;
+     reset_page(ui);
+     visibility(ui, 1);
+ }
+@@ -487,6 +488,7 @@ int recomp_runtime_ui_handle_input(RecompRuntimeUi *ui,
+                                    int pressed, int repeat) {
+     if (!ui) return 0;
+     ui->pointer_down = 0;
++    ui->scroll_active = 0;
+     if (!ui->open) {
+         if (pressed && !repeat && input == RECOMP_RUNTIME_UI_INPUT_TOGGLE) {
+             recomp_runtime_ui_open(ui);
+@@ -772,12 +774,16 @@ static RuntimeLayout runtime_layout(const RecompRuntimeUi *ui, int width, int he
+         l.header_extra = 10*s;
+     l.list_y = l.panel.y+32*s+l.header_extra;
+     l.footer_y = l.panel.y+l.panel.h-(l.touch ? 32 : 28)*s;
+-    l.row_h = (l.touch ? 26 : 15)*s;
++    l.row_h = (l.touch ? 22 : 15)*s;
+     l.visible = (l.footer_y-l.list_y)/l.row_h;
+     if (l.visible < 1) l.visible = 1;
+     l.count = ui->in_section ? recomp_runtime_ui_page_entry_count(ui) : ui->section_count;
+     const size_t selection = ui->in_section ? ui->row_index : ui->section_index;
+     if (selection >= (size_t)l.visible) l.first = selection-(size_t)l.visible+1;
++    if (ui->scroll_active) {   /* a swipe moved the list: keep it where it was left */
++        const size_t last = l.count > (size_t)l.visible ? l.count-(size_t)l.visible : 0;
++        l.first = ui->scroll_first < last ? ui->scroll_first : last;
++    }
+     const int gap=4*s, bw=(l.panel.w-2*l.pad-3*gap)/4;
+     for(int i=0;i<4;++i)l.footer[i]=(RuntimeRect){l.panel.x+l.pad+i*(bw+gap),l.footer_y+s,bw,22*s};
+     return l;
+@@ -827,7 +833,23 @@ int recomp_runtime_ui_handle_pointer(RecompRuntimeUi *ui,int width,int height,in
+     RuntimeLayout l=runtime_layout(ui,width,height);size_t row=0;
+     const int target=runtime_pointer_hit(ui,l,x,y,&row);
+     if(pressed) {
+-        if(!ui->pointer_down) {ui->pointer_down=1;ui->pointer_target=target;ui->pointer_row=row;}
++        if(!ui->pointer_down) {
++            ui->pointer_down=1;ui->pointer_target=target;ui->pointer_row=row;ui->pointer_y=y;
++            return 1;
++        }
++        /* A finger moving up or down the list scrolls it a row at a time and
++         * no longer counts as a tap. */
++        const int dy=y-ui->pointer_y;
++        if(target!=ui->pointer_target || (dy<0?-dy:dy)>=l.row_h/2) ui->pointer_target=-1;
++        const int steps=dy/l.row_h;
++        if(steps && ui->pointer_target==-1) {
++            const size_t last=l.count>(size_t)l.visible?l.count-(size_t)l.visible:0;
++            long first=(long)l.first-steps;
++            if(first<0)first=0;
++            if((size_t)first>last)first=(long)last;
++            ui->scroll_active=1;ui->scroll_first=(size_t)first;
++            ui->pointer_y+=steps*l.row_h;
++        }
+         return 1;
+     }
+     const int activate=ui->pointer_down && target!=POINTER_NONE && target==ui->pointer_target && row==ui->pointer_row;
+@@ -837,11 +859,11 @@ int recomp_runtime_ui_handle_pointer(RecompRuntimeUi *ui,int width,int height,in
+         if(target==POINTER_CLOSE)recomp_runtime_ui_close(ui);
+         else recomp_runtime_ui_handle_input(ui,target==POINTER_BACK?RECOMP_RUNTIME_UI_INPUT_BACK:
+             target==POINTER_UP?RECOMP_RUNTIME_UI_INPUT_UP:RECOMP_RUNTIME_UI_INPUT_DOWN,1,0);
+-    } else if(!ui->in_section)recomp_runtime_ui_enter_section(ui,row);
++    } else if(!ui->in_section) {ui->scroll_active=0;recomp_runtime_ui_enter_section(ui,row);}
+     else {
+         ui->row_index=row;
+         const RecompRuntimeUiItem *item=recomp_runtime_ui_page_entry(ui,row,NULL,0);
+-        if(!item)recomp_runtime_ui_enter_folder(ui,row);
++        if(!item) {ui->scroll_active=0;recomp_runtime_ui_enter_folder(ui,row);}
+         else if(target==POINTER_MINUS || target==POINTER_PLUS)
+             recomp_runtime_ui_adjust_current(ui,target==POINTER_MINUS?-1:1,0,0);
+         else if(item->type==RECOMP_RUNTIME_UI_BOOL || item->type==RECOMP_RUNTIME_UI_ACTION)
+@@ -1000,6 +1022,21 @@ void recomp_runtime_ui_render_argb8888(RecompRuntimeUi *ui, void *pixels,
+         }
+     }
+ 
++    /* Arrows, centred above and below the list, when rows are hidden there. */
++    if (count > (size_t)visible) {
++        const int ax = panel_x + panel_w/2;
++        const int up_y = panel_y + 25*scale + layout.header_extra;
++        const int down_y = footer_y - 5*scale;
++        for (int k = 0; k < 5; ++k) {
++            if (first > 0)
++                rect(pixels,width,height,pitch,ax-k*scale,up_y+k*scale,
++                     (2*k+1)*scale,scale,accent,255);
++            if (first + (size_t)visible < count)
++                rect(pixels,width,height,pitch,ax-k*scale,down_y-k*scale,
++                     (2*k+1)*scale,scale,accent,255);
++        }
++    }
++
+     const char *help = "UP/DOWN SELECT  LEFT/RIGHT CHANGE  ENTER ACCEPT";
+     if (ui->in_section) {
+         char folder[96];
+diff --git a/src/common/recomp_runtime_ui_internal.h b/src/common/recomp_runtime_ui_internal.h
+index a5279e0..e7a9cbb 100644
+--- a/src/common/recomp_runtime_ui_internal.h
++++ b/src/common/recomp_runtime_ui_internal.h
+@@ -26,6 +26,9 @@ struct RecompRuntimeUi {
+     int in_section;
+     int pointer_down, pointer_target;
+     size_t pointer_row;
++    int pointer_y;              /* where the current touch last scrolled from */
++    int scroll_active;          /* 1: a swipe placed the list at scroll_first */
++    size_t scroll_first;
+     char page[192];             /* path below the section; "" = section root */
+     size_t page_depth;
+     size_t row_stack[RECOMP_RUNTIME_UI_MAX_DEPTH]; /* row to restore on Back */

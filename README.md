@@ -76,9 +76,9 @@ It uses Android Studio's SDK (`%LOCALAPPDATA%\Android\Sdk`) and Java (`C:\Progra
 python3 tools/android_build.py --rom <rom> --build-dir ../build/btech-android --android-sdk "$ANDROID_HOME"
 ```
 
-The app's settings are in [android/game.gradle](android/game.gradle); its icon is drawn by `tools/make_icon.py`. The Android screens come from the framework, with BattleTech's changes in `lib-patches/segagenesisrecomp/0004-android-launcher-and-touch-controls.patch`.
+The app's settings are in [android/game.gradle](android/game.gradle); its icon and the box art (`boxart.png`) are drawn by `tools/make_icon.py`. The Android screens come from the framework, with BattleTech's changes in `lib-patches/segagenesisrecomp/0004-android-launcher-and-touch-controls.patch`, `0005-touch-menu-swipe.patch` and `lib-patches/recomp-ui/0001-touch-menu-scroll.patch`.
 
-**On the phone:** the start screen has **Play** (straight into the game if you chose to skip the launcher) and **Open launcher** (always shows the launcher). In the game, press Back, or tap the screen and use **Menu**, for the options menu. Touch controls appear when you touch the screen and hide when you use a controller. With a controller, the right stick aims the torso as on PC. The APK has no ROM in it: on first start the player picks their own BattleTech cartridge image (the same USA cartridge as on PC). There is no Add to Steam row and online play is off on Android.
+**On the phone:** the start screen has **Play** (straight into the game if you chose to skip the launcher) and **Open launcher** (always shows the launcher). In the game, press Back, or tap the screen and use **Menu**, for the options menu; swipe the menu up and down to reach every section (the arrows show there is more). Touch controls appear when you touch the screen and hide when you use a controller; besides the d-pad, A/B/C and Start they have **Turbo** (hold to fast-forward) and **Rewind**. With a controller, the right stick aims the torso as on PC (Controls > Right stick aims the torso). The APK has no ROM in it: on first start the player picks their own BattleTech cartridge image (the same USA cartridge as on PC). There is no Add to Steam row and online play is off on Android.
 
 Generated C goes in the build directory and is never committed. The ROM is read, never copied into the tree.
 

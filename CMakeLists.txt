@@ -3,6 +3,7 @@ set(GENESIS_RECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/segagenesisrecomp" CACHE PA
 # Local engine changes (lib-patches/segagenesisrecomp/), applied to the submodule at configure time.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyLibPatches.cmake")
 btech_apply_lib_patches(segagenesisrecomp)
+btech_apply_lib_patches(recomp-ui)
 include("${GENESIS_RECOMP_ROOT}/cmake/GenesisTitle.cmake")
 genesisrecomp_add_title(MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/title.json")
 
