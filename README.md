@@ -62,13 +62,21 @@ The program is `..\build\btech\bin\BattleTechRecomp.exe`. Linux works the same w
 
 ### Building for Android
 
-This needs Java 17+, CMake 3.24+, Ninja and the Android SDK with `platforms;android-35`, `build-tools;35.0.0` and `ndk;27.1.12297006` (see [segagenesisrecomp/docs/ANDROID.md](https://github.com/mstan/segagenesisrecomp/blob/main/docs/ANDROID.md)). The app's settings are in [android/game.gradle](android/game.gradle).
+**Windows with Android Studio:** in Android Studio open *Tools > SDK Manager*. On the *SDK Platforms* tab tick Android 15 (API 35). On the *SDK Tools* tab tick *Show Package Details*, then Build-Tools 35.0.0, NDK (Side by side) 27.1.12297006 and Android SDK Platform-Tools, and press Apply. Then, with MSYS2 set up as for `build.ps1`:
 
-```bash
-python3 segagenesisrecomp/tools/build_title.py --title . --platform android --rom <rom> --prefix btech --target BattleTechRecomp --build-dir ../build/btech-android --android-sdk "$ANDROID_HOME" --android-abi arm64-v8a
+```powershell
+.\build_android.ps1 -Rom C:\dev\battletech.md
 ```
 
-The APK has no ROM in it: on first start the player picks their own BattleTech cartridge image, which is checked against the CRC above. There is no Add to Steam row and online play is off on Android.
+It uses Android Studio's SDK (`%LOCALAPPDATA%\Android\Sdk`) and Java (`C:\Program Files\Android\Android Studio\jbr`), builds to `..\build\btech-android` and prints the APK's path. Add `-Install` to install it on a phone connected by USB with USB debugging on.
+
+**Other systems:** you need Java 17+, CMake 3.24+, Ninja, a C compiler and the same SDK packages (see [segagenesisrecomp/docs/ANDROID.md](https://github.com/mstan/segagenesisrecomp/blob/main/docs/ANDROID.md)):
+
+```bash
+python3 tools/android_build.py --rom <rom> --build-dir ../build/btech-android --android-sdk "$ANDROID_HOME"
+```
+
+The app's settings are in [android/game.gradle](android/game.gradle). The APK has no ROM in it: on first start the player picks their own BattleTech cartridge image, which is checked against the CRC above. There is no Add to Steam row and online play is off on Android.
 
 Generated C goes in the build directory and is never committed. The ROM is read, never copied into the tree.
 

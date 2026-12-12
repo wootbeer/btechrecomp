@@ -1,0 +1,57 @@
+"""Build the BattleTech Recomp Android APK.
+
+Runs the framework's Android backend (segagenesisrecomp/tools/build_android.py)
+with the same setup as build_title.py --platform android, but allows build and
+cache folders on any drive, including C:. build_android.ps1 calls this on
+Windows; it also works on Linux and macOS.
+
+    python tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk <sdk>
+"""
+import argparse
+import os
+from pathlib import Path
+import sys
+
+TITLE = Path(__file__).resolve().parent.parent
+ENGINE = TITLE / 'segagenesisrecomp'
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--rom', required=True, type=Path)
+    ap.add_argument('--build-dir', required=True, type=Path)
+    ap.add_argument('--android-sdk', type=Path)
+    ap.add_argument('--android-abi', choices=('arm64-v8a', 'armeabi-v7a', 'x86_64'), default='arm64-v8a')
+    ap.add_argument('--profile', choices=('quick', 'review', 'release'), default='quick')
+    ap.add_argument('--jobs', type=int, default=os.cpu_count() or 3)
+    ap.add_argument('--cache-dir', type=Path)
+    args = ap.parse_args()
+    rom = args.rom.resolve(strict=True)
+    build = args.build_dir.resolve()
+    build.mkdir(parents=True, exist_ok=True)
+    cache = (args.cache_dir or build.parent / 'engine-cache').resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    scratch = build / 'tmp'
+    scratch.mkdir(exist_ok=True)
+    for key in ('TEMP', 'TMP', 'TMPDIR'):
+        os.environ[key] = str(scratch)
+    os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
+    os.environ['XDG_CACHE_HOME'] = str(cache)
+    os.environ['CCACHE_DIR'] = str(cache / 'ccache')
+    os.environ['CCACHE_BASEDIR'] = str(TITLE)
+    # The values build_title.py would pass for this title.
+    args.engine = None
+    args.target = ['BattleTechRecomp']
+    args.prefix = ['btech']
+    args.execution = 'hle'
+    args.android_mode = 'sonic3k'  # unused by single-cartridge titles
+    sys.path.insert(0, str(ENGINE / 'tools'))
+    from build_android import build_android
+    build_android(args, TITLE, build, cache, [rom])
+    apks = sorted((build / 'gradle').rglob('*.apk'))
+    for apk in apks:
+        print('APK:', apk)
+
+
+if __name__ == '__main__':
+    main()
