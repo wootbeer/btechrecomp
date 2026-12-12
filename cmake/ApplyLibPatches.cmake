@@ -1,28 +1,18 @@
-# Local fixes to the upstream submodules, kept as patch files in
-# lib-patches/<name>/ and applied to the submodule's working tree at
-# configure time. A stamp in the submodule's Git folder records which patches
-# (by content) the working tree has; when the set changes -- a patch added,
-# changed or removed -- the working tree is reset to the submodule's own
-# sources and all of its patches are applied again. (So don't keep other
-# edits in a patched submodule's working tree.)
-# The submodule is <name> (at the repo root) unless a folder (relative to the repo root) is
-# given, as for submodules nested in another one.
+# btech_apply_lib_patches(<submodule>)
+# Applies lib-patches/<submodule>/*.patch to that submodule's working tree.
+# A stamp in the submodule's Git folder records the patches and the resulting
+# tree. If either changed, the submodule is reset and every patch applied again,
+# so don't keep other edits in a patched submodule.
 find_package(Git REQUIRED)
 
 function(btech_apply_lib_patches submodule)
-    if (ARGC GREATER 1)
-        set(dir "${CMAKE_SOURCE_DIR}/${ARGV1}")
-    else()
-        set(dir "${CMAKE_SOURCE_DIR}/${submodule}")
-    endif()
-    # CONFIGURE_DEPENDS and CMAKE_CONFIGURE_DEPENDS: adding, removing or changing a patch
-    # re-runs the configure (and so this) on the next build, not just on a manual reconfigure.
+    set(dir "${CMAKE_SOURCE_DIR}/${submodule}")
+    # Adding, removing or changing a patch re-runs the configure on the next build.
+    # Script mode (cmake -P) has no build to re-run.
     if (CMAKE_SCRIPT_MODE_FILE)
         file(GLOB patches "${CMAKE_SOURCE_DIR}/lib-patches/${submodule}/*.patch")
     else()
         file(GLOB patches CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/lib-patches/${submodule}/*.patch")
-    endif()
-    if (NOT CMAKE_SCRIPT_MODE_FILE)
         set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${patches})
     endif()
     list(SORT patches)
@@ -46,9 +36,8 @@ function(btech_apply_lib_patches submodule)
         message(FATAL_ERROR "Couldn't find the Git folder of ${dir}:\n${error}")
     endif()
     set(stamp "${git_dir}/btech-lib-patches.txt")
-    # The tree's fingerprint: its changes from the submodule's own commit.
-    # Checking each patch in reverse doesn't work once later patches change
-    # lines an earlier one touched, so compare what the tree holds instead.
+    # Fingerprint the tree's changes from the submodule's commit. (Reverse-checking
+    # each patch fails once a later patch edits lines an earlier one touched.)
     macro(btech_tree_fingerprint out)
         execute_process(
             COMMAND ${git} diff HEAD --binary

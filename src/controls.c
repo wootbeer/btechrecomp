@@ -1,26 +1,20 @@
-/* Modern controls for BattleTech (USA).
+/* Modern controls for BattleTech: dual-stick and mouse aiming of the torso.
  *
- * How the game steers a mech (player struct at $FFD264, a3 in the code):
- *   - The d-pad picks one of 8 leg directions; the legs step toward it and
- *     walk ($112, routines $DC2A / $E2EA). Pressing the opposite way walks
- *     backwards.
- *   - The torso has its own angle, $208 (16-bit, 0 = up, $4000 = right),
- *     which turns toward a target angle, $20A, at most $174 per frame
- *     ($1DF3E). Weapons fire along the torso.
- *   - Normally the target is the legs' direction ($E6C0), so the torso turns
- *     first and the legs follow. Holding B keeps the legs walking the way
- *     they were ($222) while the d-pad aims the torso ($1D896).
+ * Game RAM (player struct $FFD264, a3 in the code):
+ *   - The d-pad picks one of 8 leg directions; the legs step and walk ($112,
+ *     routines $DC2A / $E2EA). The opposite direction walks backwards.
+ *   - Torso angle $208 (16-bit, 0 = up, $4000 = right) turns toward the target
+ *     $20A by at most $174 per frame ($1DF3E). Weapons fire along the torso.
+ *   - The target is normally the legs' direction ($E6C0). Holding B keeps the
+ *     legs on their stored direction ($222) while the d-pad aims ($1D896).
  *
- * Dual-stick play uses that split. The left stick (or WASD) is the d-pad
- * as before and drives the legs. The right stick (or the mouse) sets the
- * torso's target angle at $1D908, after the game picked its own, and the
- * legs keep following the left stick even while B is held ($DC16). Let go
- * of the right stick and the torso turns back to the legs.
+ * The left stick (or WASD) drives the legs as the d-pad. The right stick (or
+ * mouse) overrides the target at $1D908, and the legs keep following the left
+ * stick even with B held ($DC16). Release the right stick and the torso turns
+ * back to the legs.
  *
- * Angles: the game's world is drawn 1:1 on screen, but its directions are
- * squashed vertically (it aims with atan2(dx, 2*dy), $1DA12, and moves at
- * half speed vertically, $1DF6E). So a screen direction (sx, sy) is the
- * game angle atan2(sx, -2*sy). */
+ * The game aims with atan2(dx, 2*dy) ($1DA12) and moves at half speed
+ * vertically ($1DF6E), so a screen direction (sx, sy) is atan2(sx, -2*sy). */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -33,6 +27,7 @@
 #include "gamepad.h"
 #include "controls.h"
 #include "sim_step.h"
+#include "title_ui.h"
 #if GENESIS_HAS_RECOMP_NET
 #include "netplay/genesis_netplay.h"
 #endif
@@ -56,14 +51,13 @@ static const RecompRuntimeUiItem s_items[CT_COUNT] = {
 };
 static int s_value[CT_COUNT] = {[CT_STICK] = 1, [CT_MOUSE_KEYS] = 0};
 
-/* ------------------------------------------------------------------ */
-/* Menu rows and controls.ini                                           */
+/* --- Menu rows and controls.ini --- */
 
 size_t controls_ui_items(const RecompRuntimeUiItem **items)
 {
     *items = s_items;
 #ifdef __ANDROID__
-    return CT_MOUSE_KEYS;   /* no mouse and WASD row: touches arrive as mouse clicks there */
+    return CT_MOUSE_KEYS;   /* no mouse and WASD row: touches arrive as mouse clicks */
 #else
     return CT_COUNT;
 #endif
@@ -116,8 +110,7 @@ int controls_ui_save(const char *path)
     return save_file_end(f, path);
 }
 
-/* ------------------------------------------------------------------ */
-/* Host input (runner thread, while it samples the pads)                */
+/* --- Host input (runner thread, while it samples the pads) --- */
 
 enum { AIM_NONE, AIM_ANGLE, AIM_POINT };
 static int s_aim_mode;               /* what the torso follows now */
@@ -146,23 +139,20 @@ static uint16_t angle_of(float sx, float sy)
     return (uint16_t)(v & 0xFFFF);
 }
 
-/* Player 1's own pad, when player 1 uses a gamepad, with its right stick pushed. */
+/* Player 1's right stick, when player 1 uses a gamepad and the stick is pushed. */
 static int right_stick(float *x, float *y)
 {
     if (!(g_input_map.p[0].device & INPUT_DEV_GAMEPAD)) return 0;
     int instance = gamepad_player_instance(0);
     if (instance < 0) return 0;
-    {
-        SDL_GameController *c = SDL_GameControllerFromInstanceID((SDL_JoystickID)instance);
-        if (!c) return 0;
-        int rx = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_RIGHTX);
-        int ry = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_RIGHTY);
-        if ((long)rx * rx + (long)ry * ry > (long)STICK_DEADZONE * STICK_DEADZONE) {
-            *x = (float)rx; *y = (float)ry;
-            return 1;
-        }
-    }
-    return 0;
+    SDL_GameController *c = SDL_GameControllerFromInstanceID((SDL_JoystickID)instance);
+    if (!c) return 0;
+    int rx = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_RIGHTX);
+    int ry = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_RIGHTY);
+    /* long long: rx*rx + ry*ry can pass INT32_MAX, and long is 32-bit on Windows. */
+    if ((long long)rx * rx + (long long)ry * ry <= (long long)STICK_DEADZONE * STICK_DEADZONE) return 0;
+    *x = (float)rx; *y = (float)ry;
+    return 1;
 }
 
 /* The cursor in game-screen pixels, if it is over the game window. */
@@ -179,7 +169,7 @@ static int mouse_point(float *x, float *y, Uint32 *buttons)
     SDL_Renderer *r = SDL_GetRenderer(w);
     if (r) {
         SDL_RenderWindowToLogical(r, mx, my, x, y);
-        /* A wider (widescreen) canvas centres the 320-pixel game screen. */
+        /* A widescreen canvas centres the 320-pixel game screen. */
         int lw = 0, lh = 0;
         SDL_RenderGetLogicalSize(r, &lw, &lh);
         if (lw > 320) *x -= (lw - 320) / 2.0f;
@@ -194,7 +184,7 @@ static int mouse_point(float *x, float *y, Uint32 *buttons)
 uint16_t title_input_filter(int player, uint16_t mask)
 {
     if (player != 0) return mask;
-    static int cursor_set;   /* mouse_keys can come on from controls.ini before the window exists */
+    static int cursor_set;   /* controls.ini can turn mouse_keys on before the window exists */
     if (!cursor_set) { cursor_set = 1; update_cursor(); }
     float x, y;
     if (s_value[CT_STICK] && right_stick(&x, &y)) {
@@ -204,11 +194,11 @@ uint16_t title_input_filter(int player, uint16_t mask)
         s_mouse_live = 0;
     }
 #ifdef __ANDROID__
-    s_value[CT_MOUSE_KEYS] = 0;   /* SDL turns touches into mouse clicks; the touch pad is the touch input */
+    s_value[CT_MOUSE_KEYS] = 0;   /* SDL turns touches into mouse clicks */
 #endif
     if (s_value[CT_MOUSE_KEYS]) {
-        /* WASD only when player 1 uses the keyboard, and only keys no button
-         * is bound to (6-button defaults put X/Y/Z on A/S/D). */
+        /* WASD only for a keyboard player 1, and only keys no button uses
+         * (6-button defaults put X/Y/Z on A/S/D). */
         const PlayerInput *pi = &g_input_map.p[0];
         const Uint8 *ks = (pi->device & INPUT_DEV_KEYBOARD) ? SDL_GetKeyboardState(NULL) : NULL;
         if (ks) {
@@ -239,8 +229,7 @@ uint16_t title_input_filter(int player, uint16_t mask)
     return mask;
 }
 
-/* ------------------------------------------------------------------ */
-/* Game hooks                                                           */
+/* --- Game hooks --- */
 
 static int aim_live(void)
 {
@@ -262,9 +251,8 @@ static uint16_t aim_angle(void)
     return angle_of(sx, sy);
 }
 
-/* Once a tick, when the runner collects input: the aim goes into the tick's
- * input record (GenesisSimInput.title_aim), so replays record and play it
- * back. 0 = not aiming. */
+/* Once a tick: the aim goes into GenesisSimInput.title_aim so replays carry it.
+ * Bit 0 set = aiming; 0 = not aiming. */
 uint16_t title_sim_aim(void)
 {
 #if GENESIS_HAS_RECOMP_NET
@@ -280,13 +268,12 @@ int btech_controls_instruction_hook(uint32_t pc)
     if ((g_cpu.A[3] & 0xFFFFFFu) != PLAYER_STRUCT || !(aim & 1u)) return 0;
     switch (pc) {
     /* $1D908: bsr $1DF3E turns the torso toward $20A. The game has just
-     * picked the target (legs, d-pad with B held, or lock-on); aim wins. */
+     * picked its target (legs, d-pad with B, or lock-on); the aim replaces it. */
     case 0x01D908:
         m68k_write16(PLAYER_STRUCT + 0x20A, (uint16_t)(aim & 0xFFFEu));
         break;
-    /* $DC16: with B held, the legs would keep walking the stored direction
-     * $222 instead of the d-pad. While aiming, store the d-pad so the legs
-     * follow the left stick. */
+    /* $DC16: with B held the legs walk the stored direction $222. While
+     * aiming, store the d-pad (D5) there so the legs follow the left stick. */
     case 0x00DC16:
         m68k_write16(PLAYER_STRUCT + 0x222, (uint16_t)g_cpu.D[5]);
         break;

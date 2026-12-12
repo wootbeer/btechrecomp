@@ -1,4 +1,58 @@
+# Build output
 /build*/
-/game/*.bin
+/deck-build/
+/coverage-out/
 /game/generated/
 __pycache__/
+*.pyc
+
+# ROMs and game data: never commit these. (A ROM named .md can't be
+# ignored here because of Markdown, so keep ROMs outside the repo.)
+*.bin
+*.gen
+*.smd
+*.68k
+*.ips
+*.bps
+*.zip
+*.7z
+
+# Saves, settings and logs a run leaves behind
+*.srm
+*.sav
+*.state
+native_save_*.bin
+settings.ini
+cheats.ini
+controls.ini
+fixes.ini
+mods.ini
+video-filters.ini
+cheats.txt
+portable.txt
+logs/
+*.log
+
+# Android: signing keys and local files
+*.jks
+*.keystore
+*.p12
+signing.properties
+keystore.properties
+local.properties
+.gradle/
+*.apk
+*.aab
+
+# Release output
+*.tar.gz
+*.sha256
+
+# Editors and OS
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

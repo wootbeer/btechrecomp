@@ -1,9 +1,6 @@
-/* Esc menu rows for the launcher's input settings: player 1's device, pad
- * type and deadzone, and press-to-rebind rows for every key and pad
- * button. Plus a few launcher options that also work while playing.
- *
- * Bindings live in the runner's g_input_map and are saved to settings.ini
- * by the menu's save (app_config_save), the same file the launcher uses. */
+/* Esc menu rows for player 1's input: device, pad type, deadzone, rebinding of
+ * every key and pad button, state shortcut buttons, plus two launcher options.
+ * Bindings live in g_input_map and are saved to settings.ini (app_config_save). */
 #include <stdio.h>
 #include <string.h>
 
@@ -32,6 +29,8 @@ enum {
     IN_COUNT
 };
 
+static int is_shortcut_row(int r) { return r >= IN_SC_SAVE && r <= IN_SC_REWIND; }
+
 static RecompRuntimeUiItem s_items[IN_COUNT];
 static char s_labels[IN_COUNT][96];
 static char s_keys[IN_COUNT][40];
@@ -43,7 +42,7 @@ void input_ui_set_settings_path(const char *path)
     snprintf(s_settings_path, sizeof s_settings_path, "%s", path);
 }
 
-/* A rebind ends on a later key press, after the menu's own save ran. */
+/* A rebind finishes after the menu's own save ran, so save again here. */
 static void save_bindings(void)
 {
     if (s_settings_path[0] && !app_config_save(s_settings_path))
@@ -172,9 +171,8 @@ static void build_items(void)
     refresh_labels();
 }
 
-/* Rows are read while the menu is drawn: keep the binding labels current
- * (settings.ini loads after the rows are built, and --input.p1.* or a reset
- * can change bindings). At most once a millisecond. */
+/* Keep the binding labels current while the menu is drawn (settings.ini,
+ * --input.p1.* or a reset can change bindings). At most once a millisecond. */
 void input_ui_refresh(void)
 {
     static Uint32 last;
@@ -186,13 +184,11 @@ void input_ui_refresh(void)
     refresh_labels();
 }
 
-/* Every frame (and on events): a pad capture with no press for 5 s cancels
- * itself, as with only a controller there is no Esc to press. The rows on the
- * Gamepad buttons page are all actions, so the menu never reads them. */
+/* Every frame and event: a pad capture times out after 5 s, since a
+ * controller-only player has no Esc to cancel it. */
 void input_ui_tick(void)
 {
-    if (((s_capture >= IN_PAD_FIRST && s_capture <= IN_PAD_LAST) ||
-         (s_capture >= IN_SC_SAVE && s_capture <= IN_SC_REWIND)) &&
+    if (((s_capture >= IN_PAD_FIRST && s_capture <= IN_PAD_LAST) || is_shortcut_row(s_capture)) &&
         SDL_GetTicks() - s_capture_started > 5000) {
         s_capture = -1;
         refresh_labels();
@@ -254,7 +250,7 @@ int input_ui_action(const char *key)
         save_bindings();
         return 1;
     }
-    if ((i >= IN_KEY_FIRST && i <= IN_PAD_LAST) || (i >= IN_SC_SAVE && i <= IN_SC_REWIND)) {
+    if ((i >= IN_KEY_FIRST && i <= IN_PAD_LAST) || is_shortcut_row(i)) {
         s_capture = i;
         s_capture_started = SDL_GetTicks();
         refresh_labels();
@@ -280,8 +276,8 @@ int input_ui_action(const char *key)
     return 0;
 }
 
-/* Keys the runner keeps for itself (save states, overlays, fullscreen,
- * screenshots, the menu). Bound to a button, one press would do both. */
+/* Keys the runner uses itself (states, overlays, fullscreen, screenshots,
+ * the menu); binding one would make a press do both. */
 static int reserved_key(SDL_Scancode sc)
 {
     return (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F12) || sc == SDL_SCANCODE_ESCAPE ||
@@ -303,7 +299,7 @@ static int same_pad_bind(const GamepadBind *x, const GamepadBind *y)
 
 static void bind_pad(PlayerInput *pi, int b, GamepadBind nb)
 {
-    /* A state shortcut on this button would hide it from the game: free it. */
+    /* A state shortcut on this button would hide it from the game. */
     if (nb.kind == GP_BIND_BUTTON)
         for (int r = IN_SC_SAVE; r <= IN_SC_REWIND; ++r)
             if (*shortcut_slot(r) == nb.code) *shortcut_slot(r) = INPUT_SHORTCUT_NONE;
@@ -312,7 +308,7 @@ static void bind_pad(PlayerInput *pi, int b, GamepadBind nb)
     pi->pad[b] = nb;
 }
 
-/* Only player 1's own controller binds (any pad, if P1 has none yet). */
+/* Only player 1's controller binds (any pad, if P1 has none yet). */
 static int from_p1_pad(SDL_JoystickID which)
 {
     int id = gamepad_player_instance(P1);
@@ -356,7 +352,7 @@ int input_ui_event(const SDL_Event *ev, RecompRuntimeUi *ui)
             return 1;
         }
     }
-    if (s_capture >= IN_SC_SAVE && s_capture <= IN_SC_REWIND) {
+    if (is_shortcut_row(s_capture)) {
         switch (ev->type) {
         case SDL_KEYDOWN:
             if (ev->key.repeat) return 1;

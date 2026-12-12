@@ -1,4 +1,5 @@
-/* Joins the title's Esc menu rows (Controls, Cheats) for runner/main.c. */
+/* Joins the game's Esc menu rows (controls, input, cheats, fixes, mods,
+ * System) and their settings files for runner/main.c. */
 #include <stdio.h>
 #include <string.h>
 
@@ -14,20 +15,22 @@
 static RecompRuntimeUiItem s_items[TITLE_UI_MAX_ITEMS];
 static size_t s_count;
 
-/* System > Add to Steam; its label shows how it went. */
+/* System > Add to Steam; the label shows the background job's progress. */
 static char s_steam_label[160] = "Add to Steam";
+#ifndef __ANDROID__   /* no Steam on Android */
 static const RecompRuntimeUiItem s_steam_item = {"steam.add", "System", s_steam_label,
     "Add this copy of the game to your Steam library, with artwork from SteamGridDB. "
     "Steam closes while it is changed and opens again afterwards.",
     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
+#endif
 
-/* Called while the menu is drawn: the label follows the background job. */
 static void refresh_steam_label(void)
 {
     char message[140];
-    int state = btech_steam_status(message, sizeof message);
-    if (state == BTECH_STEAM_IDLE) snprintf(s_steam_label, sizeof s_steam_label, "Add to Steam");
-    else snprintf(s_steam_label, sizeof s_steam_label, "Add to Steam: %s", message);
+    if (btech_steam_status(message, sizeof message) == BTECH_STEAM_IDLE)
+        snprintf(s_steam_label, sizeof s_steam_label, "Add to Steam");
+    else
+        snprintf(s_steam_label, sizeof s_steam_label, "Add to Steam: %s", message);
 }
 
 /* System > About: credits, and a link to the author's GitHub page. */
@@ -59,24 +62,26 @@ const char *title_credits_text(void) { return s_credits; }
 static const RecompRuntimeUiItem s_about_item = {"about.open", "System", "About: by wootbeer (opens GitHub)",
     s_credits, RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
 
+static void add_items(const RecompRuntimeUiItem *part, size_t n)
+{
+    for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
+}
+
 size_t title_ui_items(const RecompRuntimeUiItem **items)
 {
     if (!s_count) {
-        const RecompRuntimeUiItem *part;
-        size_t n = controls_ui_items(&part);
-        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
-        n = input_ui_items(&part);
-        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
-        n = cheats_ui_items(&part);
-        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
-        n = fixes_ui_items(&part);
-        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
-        n = revival_ui_items(&part);
-        for (size_t i = 0; i < n && s_count < TITLE_UI_MAX_ITEMS; ++i) s_items[s_count++] = part[i];
-#ifndef __ANDROID__   /* no Steam on Android */
-        if (s_count < TITLE_UI_MAX_ITEMS) s_items[s_count++] = s_steam_item;
+        static size_t (*const sources[])(const RecompRuntimeUiItem **) = {
+            controls_ui_items, input_ui_items, cheats_ui_items, fixes_ui_items, revival_ui_items,
+        };
+        for (size_t k = 0; k < sizeof sources / sizeof sources[0]; ++k) {
+            const RecompRuntimeUiItem *part;
+            size_t n = sources[k](&part);
+            add_items(part, n);
+        }
+#ifndef __ANDROID__
+        add_items(&s_steam_item, 1);
 #endif
-        if (s_count < TITLE_UI_MAX_ITEMS) s_items[s_count++] = s_about_item;
+        add_items(&s_about_item, 1);
     }
     *items = s_items;
     return s_count;
@@ -105,9 +110,8 @@ int title_ui_action(const char *key)
     return input_ui_action(key);
 }
 
-/* Save-state files end with "BTMODS1" and a flags byte (bit 0: Operation
- * REVIVAL in the ROM), so loading one puts the ROM data it was made with
- * back. Older files without it still load. */
+/* Save states end with "BTMODS1\0" and a flags byte (bit 0: Operation REVIVAL
+ * in g_rom) so loading one restores the ROM data. Files without it still load. */
 static const char k_state_magic[8] = "BTMODS1";
 
 int title_state_write(FILE *f)
@@ -148,7 +152,7 @@ int title_ui_set(const char *key, int v, int *accepted)
            revival_ui_set(key, v, accepted);
 }
 
-/* `path` is cheats.ini next to the exe; controls.ini sits beside it. */
+/* `name` in the folder of `path`. */
 static void sibling(char *out, size_t size, const char *path, const char *name)
 {
     snprintf(out, size, "%s", path);
@@ -160,31 +164,26 @@ static void sibling(char *out, size_t size, const char *path, const char *name)
 
 void title_ui_load(const char *path)
 {
-    char controls[700];
-    sibling(controls, sizeof controls, path, "controls.ini");
-    controls_ui_load(controls);
-    char settings[700];
-    sibling(settings, sizeof settings, path, "settings.ini");
-    input_ui_set_settings_path(settings);
+    char other[1200];
+    sibling(other, sizeof other, path, "controls.ini");
+    controls_ui_load(other);
+    sibling(other, sizeof other, path, "settings.ini");
+    input_ui_set_settings_path(other);
     cheats_ui_load(path);
-    char fixes[700];
-    sibling(fixes, sizeof fixes, path, "fixes.ini");
-    fixes_ui_load(fixes);
-    char mods[700];
-    sibling(mods, sizeof mods, path, "mods.ini");
-    revival_ui_load(mods);
+    sibling(other, sizeof other, path, "fixes.ini");
+    fixes_ui_load(other);
+    sibling(other, sizeof other, path, "mods.ini");
+    revival_ui_load(other);
 }
 
 int title_ui_save(const char *path)
 {
-    char controls[700];
-    sibling(controls, sizeof controls, path, "controls.ini");
-    int ok = controls_ui_save(controls);
-    char mods[700];
-    sibling(mods, sizeof mods, path, "mods.ini");
-    ok = revival_ui_save(mods) && ok;
-    char fixes[700];
-    sibling(fixes, sizeof fixes, path, "fixes.ini");
-    ok = fixes_ui_save(fixes) && ok;
+    char other[1200];
+    sibling(other, sizeof other, path, "controls.ini");
+    int ok = controls_ui_save(other);
+    sibling(other, sizeof other, path, "mods.ini");
+    ok = revival_ui_save(other) && ok;
+    sibling(other, sizeof other, path, "fixes.ini");
+    ok = fixes_ui_save(other) && ok;
     return cheats_ui_save(path) && ok;
 }

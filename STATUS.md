@@ -264,9 +264,15 @@ A review of every title-added file found these, all fixed:
   - Two notes were wrong and are corrected. `MechTurnAllowed` is now `MechDirectionHeld`.
   - The remaining guesses need real digging (AI pathing, map building numbering, mech poses) and are left as they are.
 
+## Round 18 — Android, state buttons, cleanup (2026-12-12)
+
+- **Android** builds on Windows with `build_android.ps1` and runs. Start screen with Play and Open launcher; touch controls that hide when a controller is used, with Turbo and Rewind; the in-game menu scrolls by swipe (on a phone it showed only the first 5 sections); "BT" icon; an original cover in `boxart.png`.
+- **State buttons:** save, load and rewind can be bound in game (Input > State buttons). Save and load start unbound so LB/RB are free.
+- **Cleanup:** shorter comments, dead code removed, a 32-bit overflow in the right-stick deadzone check on Windows fixed. README, CHANGELOG and .gitignore written for the first release.
+
 ## Next
 
-1. Windows build and play-test by hand. Check the music and sound effects, controls and difficulty against a trusted emulator. `tools/coverage_sweep.py` also runs on Windows (it opens windows there).
+1. Play-test on Windows by hand: music and sound effects, controls and difficulty against a trusted emulator.
 2. A real Steam Deck test of the Linux tarball.
-3. Disassembly: firm up the remaining guesses (see the open questions in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md)).
-4. Android: builds and runs (Windows, `build_android.ps1`). Start screen has Play and Open launcher; touch controls show on touch and hide on controller input, with Turbo and Rewind buttons; the in-game menu scrolls by swipe with more-arrows (it showed only the first 5 sections on a phone, hiding Controls, Input, Cheats, Fixes, Revival and About); Mouse and WASD is hidden; "BT" icon and an original cover in `boxart.png`. Still to test on a phone: swipe scrolling, rebinding from Input, dual-stick aim, Turbo and Rewind.
+3. Phone test: swipe scrolling, rebinding, dual-stick aim, Turbo, Rewind and the state buttons.
+4. Disassembly: firm up the remaining guesses (see the open questions in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md)).

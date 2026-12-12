@@ -2,13 +2,10 @@
 #
 #   .\tools\make_release.ps1 -Rom C:\dev\battletech.md
 #
-# Builds the release profile (with build.ps1) into ..\build\btech-release, stages
-# the program, its DLLs (found by walking the exe's imports), assets, docs and
-# every licence, then writes ..\build\BattleTechRecomp-windows-x64.zip and a
-# .sha256 next to it. The ROM is only read for the build; the framework's archive
-# step refuses ROMs, saves, settings and logs. Use -SkipBuild to package an
-# existing release build. A DLL whose licence can't be found (no MSYS2 pacman)
-# stops the script; -AllowMissingLicences turns that into a warning.
+# Builds the release profile into ..\build\btech-release and writes
+# ..\build\BattleTechRecomp-windows-x64.zip plus a .sha256. -SkipBuild packages an
+# existing build. A DLL with no licence found (via MSYS2 pacman) is an error unless
+# -AllowMissingLicences is given.
 param(
     [string]$Rom,
     [string]$BuildDir = (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'build\btech-release'),
@@ -36,8 +33,8 @@ $bin = Join-Path $BuildDir 'bin'
 $exe = Join-Path $bin 'BattleTechRecomp.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw "Not built: $exe" }
 
-# Stage: the program and what it reads at run time. Nothing a player made
-# (settings, cheats.ini, saves, logs) is copied.
+# Stage the program and what it reads at run time, but nothing a player made
+# (settings, cheats.ini, saves, logs).
 $stage = Join-Path $BuildDir 'release-stage'
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
@@ -48,11 +45,12 @@ foreach ($dir in 'assets', 'docs', 'tools') {
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $stage -Recurse }
 }
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $root 'CHANGELOG.md') -Destination $stage
 $docs = Join-Path $stage 'docs\btech'
 New-Item -ItemType Directory -Force $docs | Out-Null
 Copy-Item -Path (Join-Path $root 'docs\*.md') -Destination $docs
 
-# Every DLL the exe and SDL need, from the build folder and MinGW.
+# Every DLL the exe and SDL load, from the build folder and MinGW.
 $searchDirs = @(Get-GenesisRuntimeSearchDirs -SearchDirs @($bin, $MinGW))
 $added = @(Copy-RuntimeDllClosure -StageDir $stage -SearchDirs $searchDirs)
 Assert-RuntimeDllClosure -StageDir $stage | Out-Null
@@ -78,19 +76,21 @@ foreach ($f in 'clowncommon\LICENCE.txt', 'minicoro\LICENSE', 'superzazu\LICENSE
 Copy-Licence (Join-Path $eng 'tools\release\licenses\GCC-Runtime-Exception-3.1.txt') 'GCC-Runtime-Exception-3.1.txt'
 Copy-Licence (Join-Path $eng 'tools\release\licenses\GCC-GPL-3.0.txt') 'GCC-GPL-3.0.txt'
 
-# Licences of the bundled DLLs: the files the owning MSYS2 package installs
-# under share\licenses (the Windows counterpart of Debian's copyright files).
+# Licences of the bundled DLLs: the share\licenses files of the owning MSYS2 package.
 $msysRoot = Split-Path (Split-Path $MinGW -Parent) -Parent
 $pacman = Join-Path $msysRoot 'usr\bin\pacman.exe'
+# Windows PowerShell 5.1 turns a native command's stderr into an error under
+# 'Stop', so "No package owns ..." would end the script instead of counting as missing.
+function Invoke-Pacman { $ErrorActionPreference = 'Continue'; & $pacman @args 2>$null }
 $missing = @()
 foreach ($dll in Get-ChildItem -LiteralPath $stage -Filter '*.dll' -File) {
     $source = Join-Path $MinGW $dll.Name
     $pkg = $null
     if ((Test-Path -LiteralPath $source) -and (Test-Path -LiteralPath $pacman)) {
-        $pkg = (& $pacman -Qqo $source 2>$null | Select-Object -First 1)
+        $pkg = (Invoke-Pacman -Qqo $source | Select-Object -First 1)
     }
     if (-not $pkg) { $missing += $dll.Name; continue }
-    $files = @(& $pacman -Qql $pkg 2>$null | Where-Object { $_ -match '/share/licenses/.+[^/]$' })
+    $files = @(Invoke-Pacman -Qql $pkg | Where-Object { $_ -match '/share/licenses/.+[^/]$' })
     if (-not $files.Count) { $missing += "$($dll.Name) ($pkg)"; continue }
     $dest = Join-Path $lic "libraries\$pkg"
     New-Item -ItemType Directory -Force $dest | Out-Null

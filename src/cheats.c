@@ -1,20 +1,10 @@
-/* Cheats for BattleTech (USA): the published Game Genie and Action Replay
- * codes, rebuilt for the recompiled game, with an Esc menu section.
- *
- * A Game Genie patches ROM bytes. Bytes in the data area (tables, maps)
- * still work that way here: we patch the runner's ROM image, g_rom. Bytes
- * in the 68000 code area do not, because that code was translated to C at
- * build time. Each of those codes is instead rebuilt as a pair of game_hook
- * sites (game/game.toml) that undo exactly what the skipped instruction
- * did, so the game behaves as it does with the real Game Genie. Action
- * Replay ("PAR") codes write RAM every frame.
- *
- * Settings are kept in cheats.ini next to the exe. Extra codes can be put
- * in cheats.txt (see docs/CHEATS.md). */
+/* Esc > Cheats: the published Game Genie and Action Replay codes.
+ * Game Genie codes on ROM data patch g_rom. Codes on 68000 code (compiled to C)
+ * are rebuilt as game_hook pairs (game/game.toml). Action Replay codes write RAM
+ * each frame. Settings: cheats.ini; extra codes: cheats.txt (docs/CHEATS.md). */
 #include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "genesis_runtime.h"
@@ -22,9 +12,6 @@
 #include "recomp_runtime_ui.h"
 #include "cheats.h"
 #include "revival.h"
-
-/* ------------------------------------------------------------------ */
-/* The cheats                                                           */
 
 enum {
     CH_INF_AMMO, CH_INF_LIVES, CH_NO_SHOT_DAMAGE, CH_NO_BUMP_DAMAGE,
@@ -38,11 +25,9 @@ enum {
     CH_COUNT
 };
 
-static const char *const s_off_on[] = {"Off", "On"};
 static const char *const s_lives_names[] = {"Normal (3)", "1", "2", "4", "5", "7", "9"};
 static const uint16_t s_lives_values[] = {0, 1, 2, 4, 5, 7, 9};
-/* The Game Genie codes for the start mission write 0/2/3/4 where the game
- * writes 1. The names are the published ones. */
+/* Start mission codes write 0/2/3/4 where the game writes 1 (published names). */
 static const char *const s_mission_names[] = {"Normal: Alshain (1)", "Rasalhague (2)", "Ridderkerk (3)", "Avon (4)", "Swamp (5)"};
 static const uint16_t s_mission_values[] = {0, 0x0000, 0x0003, 0x0002, 0x0004};
 
@@ -78,13 +63,11 @@ static const RecompRuntimeUiItem s_items[CH_COUNT] = {
 };
 
 static int s_value[CH_COUNT];
-/* Rows that a code in cheats.txt turns on. Kept apart from s_value so they
- * are not saved to cheats.ini and go away with "Codes from cheats.txt". */
+/* Rows turned on by cheats.txt codes: not saved, and only active with CH_CUSTOM. */
 static int s_forced[CH_COUNT];
 static int val(int i) { return s_value[i] ? s_value[i] : (s_value[CH_CUSTOM] ? s_forced[i] : 0); }
 
-/* ------------------------------------------------------------------ */
-/* ROM data patches (Game Genie codes on data)                          */
+/* ROM data patches */
 
 typedef struct { uint32_t addr; uint16_t value; uint16_t original; int applied; } RomPatch;
 
@@ -110,7 +93,7 @@ static void rom_patch_apply(RomPatch *p, int on) {
     }
 }
 
-static int s_rom_ready;   /* g_rom holds the game (after on_post_reset) */
+static int s_rom_ready;   /* g_rom holds the game (after the first reset) */
 
 static void init_rom_patches(void) {
     static const struct { int id; uint32_t addr; uint16_t value; } k[] = {
@@ -129,9 +112,8 @@ static void init_rom_patches(void) {
 
 static void sync_rom_patches(void) {
     if (!s_rom_ready) return;
-    /* Last in, first out: custom codes come out (in reverse) before the menu
-     * patches change, so a code on the same word as a menu cheat never saves
-     * the other's value as its original. */
+    /* Undo custom codes first (in reverse) so a code on the same word as a
+     * menu cheat never keeps the other's value as its original. */
     for (int i = s_custom_rom_count - 1; i >= 0; --i) rom_patch_apply(&s_custom_rom[i], 0);
     for (int i = 0; i < CH_COUNT; ++i)
         if (s_rom_patches[i].addr) rom_patch_apply(&s_rom_patches[i], val(i) != 0);
@@ -139,8 +121,7 @@ static void sync_rom_patches(void) {
         for (int i = 0; i < s_custom_rom_count; ++i) rom_patch_apply(&s_custom_rom[i], 1);
 }
 
-/* ------------------------------------------------------------------ */
-/* cheats.txt                                                           */
+/* cheats.txt */
 
 static const char s_gg_alphabet[] = "ABCDEFGHJKLMNPRSTVWXYZ0123456789";
 
@@ -148,19 +129,14 @@ static const char s_gg_alphabet[] = "ABCDEFGHJKLMNPRSTVWXYZ0123456789";
  * ijklmnop IJKLMNOP ABCDEFGH defghabc QRSTUVWX (A-X address, a-p data). */
 static int gg_decode(const char *code, uint32_t *addr, uint16_t *value) {
     uint64_t bits = 0; int n = 0;
-    for (const char *c = code; *c && n < 8; ++c) {
+    for (const char *c = code; *c; ++c) {
+        if (n == 8) return 0;   /* nothing may follow the 8th letter */
         if (*c == '-') continue;
         const char *p = strchr(s_gg_alphabet, toupper((unsigned char)*c));
-        if (!p || !*c) return 0;
+        if (!p) return 0;
         bits = bits << 5 | (uint64_t)(p - s_gg_alphabet); ++n;
     }
     if (n != 8) return 0;
-    {
-        /* Nothing may follow the 8th letter. */
-        int seen = 0; const char *c = code;
-        for (; *c && seen < 8; ++c) if (*c != '-') ++seen;
-        if (*c) return 0;
-    }
     static const char pattern[] = "ijklmnopIJKLMNOPABCDEFGHdefghabcQRSTUVWX";
     uint32_t a = 0; uint16_t d = 0;
     for (int i = 0; i < 40; ++i) {
@@ -171,7 +147,8 @@ static int gg_decode(const char *code, uint32_t *addr, uint16_t *value) {
     *addr = a; *value = d; return 1;
 }
 
-/* A Game Genie code that patches 68000 code only works if we rebuilt it. */
+/* A Game Genie code on 68000 code works only if a menu cheat rebuilds it:
+ * turn that row on. */
 static int builtin_for_code(uint32_t addr, uint16_t value) {
     static const struct { uint32_t addr; uint16_t value; int id; int choice; } k[] = {
         {0x01E934, 0x6004, CH_INF_AMMO, 1}, {0x00FBAA, 0x6004, CH_INF_LIVES, 1},
@@ -188,8 +165,7 @@ static int builtin_for_code(uint32_t addr, uint16_t value) {
 }
 
 static void load_custom_codes(const char *path) {
-    /* Put back what the old list patched first: its entries are replaced
-     * below, and an entry's saved original must be the real ROM word. */
+    /* Undo the old list first so each new entry saves the real ROM word. */
     if (s_rom_ready)
         for (int i = s_custom_rom_count - 1; i >= 0; --i) rom_patch_apply(&s_custom_rom[i], 0);
     s_custom_rom_count = s_custom_ram_count = 0;
@@ -200,8 +176,7 @@ static void load_custom_codes(const char *path) {
     while (fgets(line, sizeof line, f)) {
         ++lineno;
         if (!strchr(line, '\n') && !feof(f)) {
-            /* A line longer than the buffer: drop the rest of it. */
-            int c;
+            int c;   /* line too long: drop the rest */
             while ((c = fgetc(f)) != EOF && c != '\n') {}
         }
         if (lineno == 1 && (unsigned char)line[0] == 0xEF && (unsigned char)line[1] == 0xBB &&
@@ -212,11 +187,13 @@ static void load_custom_codes(const char *path) {
         if (sscanf(line, "%63s", code) != 1) continue;
         uint32_t addr; uint16_t value; unsigned a, v; char *colon = strchr(code, ':');
         if (colon && sscanf(code, "%x:%x", &a, &v) == 2) {
-            /* Action Replay: 24-bit RAM address, 2 hex digits = byte, 4 = word. */
+            /* Action Replay: FFxxxx address, 2 hex digits = byte, 4 = word. */
+            static const char hex[] = "0123456789abcdefABCDEF";
             size_t digits = strlen(colon + 1);
             int word = digits == 4;
-            if ((colon - code) != 6 || (a & 0xFF0000u) != 0xFF0000u || (digits != 2 && digits != 4) ||
-                strspn(colon + 1, "0123456789abcdefABCDEF") != digits || (word && (a & 1)) ||
+            if ((colon - code) != 6 || strspn(code, hex) != 6 || (a & 0xFF0000u) != 0xFF0000u ||
+                (digits != 2 && digits != 4) ||
+                strspn(colon + 1, hex) != digits || (word && (a & 1)) ||
                 s_custom_ram_count >= MAX_CUSTOM) {
                 fprintf(stderr, "[cheats] cheats.txt:%d: %s is not a RAM code (FFxxxx:xx or FFxxxx:xxxx, "
                         "word codes at even addresses)\n", lineno, code);
@@ -241,8 +218,7 @@ static void load_custom_codes(const char *path) {
     fprintf(stderr, "[cheats] cheats.txt: %d ROM and %d RAM codes\n", s_custom_rom_count, s_custom_ram_count);
 }
 
-/* ------------------------------------------------------------------ */
-/* Menu rows and cheats.ini                                             */
+/* Menu rows and cheats.ini */
 
 size_t cheats_ui_items(const RecompRuntimeUiItem **items) { *items = s_items; return CH_COUNT; }
 
@@ -268,9 +244,9 @@ int cheats_ui_set(const char *key, int v, int *accepted) {
 static char s_txt_path[1200];
 static char s_game_dir[1024];   /* with a trailing separator, or empty */
 
+static int s_custom_loaded;   /* cheats.txt read since CH_CUSTOM went on */
+
 void btech_cheats_set_game_dir(const char *dir) { snprintf(s_game_dir, sizeof s_game_dir, "%s", dir ? dir : ""); }
-/* Re-read cheats.txt when its row is switched on. */
-static int s_custom_loaded_for;
 
 void cheats_ui_load(const char *path) {
     init_rom_patches();
@@ -290,7 +266,7 @@ void cheats_ui_load(const char *path) {
     char *slash = strrchr(s_txt_path, '/'), *bslash = strrchr(s_txt_path, '\\');
     char *dir_end = slash > bslash ? slash : bslash;
     snprintf(dir_end ? dir_end + 1 : s_txt_path, sizeof s_txt_path - (size_t)(dir_end ? dir_end + 1 - s_txt_path : 0), "cheats.txt");
-    /* Not there (settings in the user profile): use one next to the game. */
+    /* None there (settings in the user profile): try the game's folder. */
     if (s_game_dir[0]) {
         FILE *t = fopen(s_txt_path, "r");
         if (t) fclose(t);
@@ -300,7 +276,7 @@ void cheats_ui_load(const char *path) {
             if ((t = fopen(alt, "r")) != NULL) { fclose(t); snprintf(s_txt_path, sizeof s_txt_path, "%s", alt); }
         }
     }
-    if (s_value[CH_CUSTOM]) { load_custom_codes(s_txt_path); s_custom_loaded_for = 1; }
+    if (s_value[CH_CUSTOM]) { load_custom_codes(s_txt_path); s_custom_loaded = 1; }
 }
 
 int cheats_ui_save(const char *path) {
@@ -311,14 +287,12 @@ int cheats_ui_save(const char *path) {
     return save_file_end(f, path);
 }
 
-
-/* ------------------------------------------------------------------ */
-/* Game hooks                                                           */
+/* Game hooks */
 
 static uint16_t ram16(uint32_t a) { return m68k_read16(a & 0xFFFFFFu); }
 
-/* A skipped instruction that writes one word: remember the word before it
- * runs, put it back right after. */
+/* A skipped instruction that writes one word: save the word before it runs,
+ * restore it right after. */
 typedef struct { uint32_t addr; uint16_t value; int armed; } Undo;
 static int s_ammo_fallthrough;
 static Undo s_undo_ammo, s_undo_lives, s_undo_shot, s_undo_bump, s_undo_gun;
@@ -328,7 +302,7 @@ static void undo_restore(Undo *u) { if (u->armed) { m68k_write16(u->addr, u->val
 
 int btech_cheats_instruction_hook(uint32_t pc) {
     switch (pc) {
-    /* Infinite ammo, AXYT-CA3Y: the BNE at $1E934 becomes BRA over
+    /* Infinite ammo, AXYT-CA3Y: BNE at $1E934 becomes BRA over
      * subq.w #1,(a0,d0.w). The BEQ at $1E92C still reaches the subq, so
      * only the path through $1E934 skips it. */
     case 0x01E934: s_ammo_fallthrough = val(CH_INF_AMMO); break;
@@ -366,8 +340,8 @@ int btech_cheats_instruction_hook(uint32_t pc) {
         if (val(CH_START_MISSION)) m68k_write16(0xFFCB36, s_mission_values[val(CH_START_MISSION)]);
         break;
     /* Mines everywhere, AVGA-AAG0: subi.w #$1E,d4 becomes ori.b #$1E,d4.
-     * Pick the d4 for which the subi leaves the ori's result and flags
-     * (BLE follows: ori.b sets N from bit 7 and never Z). */
+     * Set d4 so the subi gives the ori's result and flags for the BLE after
+     * it (ori.b sets N from bit 7, never Z). */
     case 0x004CD6:
         if (val(CH_MINES)) {
             /* d4 = moveq #0 + move.b, so its word is the byte. */
@@ -380,16 +354,14 @@ int btech_cheats_instruction_hook(uint32_t pc) {
     return 0;   /* always run the original instruction */
 }
 
-/* ------------------------------------------------------------------ */
-/* Frame hooks                                                          */
+/* Frame hooks */
 
 void btech_cheats_post_reset(void) {
     s_rom_ready = 1;
     sync_rom_patches();
 }
 
-/* Take every cheat ROM patch out, so the original bytes are in g_rom (before
- * Operation REVIVAL changes them); btech_cheats_post_reset puts them back. */
+/* Used before Operation REVIVAL changes g_rom. */
 void btech_cheats_rom_release(void) {
     if (!s_rom_ready) return;
     for (int i = s_custom_rom_count - 1; i >= 0; --i) rom_patch_apply(&s_custom_rom[i], 0);
@@ -403,12 +375,12 @@ int btech_cheats_any(void) {
 }
 
 void btech_cheats_frame(void) {
-    if (s_value[CH_CUSTOM] && !s_custom_loaded_for) {
+    if (s_value[CH_CUSTOM] && !s_custom_loaded) {
         load_custom_codes(s_txt_path);
-        s_custom_loaded_for = 1;
+        s_custom_loaded = 1;
         sync_rom_patches();
     } else if (!s_value[CH_CUSTOM]) {
-        s_custom_loaded_for = 0;
+        s_custom_loaded = 0;
     }
     if (val(CH_PAR_TIME)) m68k_write16(0xFFCAFC, 0x09FF);
     if (val(CH_PAR_ENERGY)) { m68k_write16(0xFFD43E, 0); m68k_write16(0xFFD424, 0); }

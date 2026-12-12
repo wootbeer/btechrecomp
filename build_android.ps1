@@ -6,7 +6,6 @@
 # Needs MSYS2 MinGW64 (the same packages as build.ps1) and Android Studio with, in
 # SDK Manager: Android SDK Platform 35, SDK Build-Tools 35.0.0, NDK 27.1.12297006
 # and Android SDK Platform-Tools. Gradle 8.11.1 is downloaded on first run.
-# Needs Java 17-23 (Gradle 8.11.1's limit); found automatically unless -Jdk is given.
 param(
     [Parameter(Mandatory = $true)][string]$Rom,
     [string]$BuildDir = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build\btech-android'),
@@ -23,9 +22,9 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path (Join-Path $MinGW 'gcc.exe'))) {
     Write-Error "MinGW64 GCC not found in $MinGW. Install MSYS2 and the packages listed in build.ps1, or pass -MinGW <folder>."
 }
-# The Android Gradle plugin needs Java 17+, and Gradle 8.11.1 runs on Java 23 at
-# most. Use -Jdk, else the first Java 17-23 among Android Studio's own, JAVA_HOME,
-# ~\.jdks and the usual JDK install folders.
+# The Android Gradle plugin needs Java 17+ and Gradle 8.11.1 runs on Java 23 at most.
+# Without -Jdk, use the first Java 17-23 from Android Studio, JAVA_HOME, ~\.jdks or
+# the usual JDK install folders.
 function Get-JavaMajor([string]$home_) {
     if (-not $home_ -or -not (Test-Path (Join-Path $home_ 'bin\java.exe'))) { return 0 }
     $release = Join-Path $home_ 'release'

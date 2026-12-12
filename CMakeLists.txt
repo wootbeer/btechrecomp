@@ -1,18 +1,18 @@
 cmake_minimum_required(VERSION 3.24)
 set(GENESIS_RECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/segagenesisrecomp" CACHE PATH "Genesis engine checkout")
-# Local engine changes (lib-patches/segagenesisrecomp/), applied to the submodule at configure time.
+# Local submodule changes from lib-patches/, applied at configure time.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyLibPatches.cmake")
 btech_apply_lib_patches(segagenesisrecomp)
 btech_apply_lib_patches(recomp-ui)
 include("${GENESIS_RECOMP_ROOT}/cmake/GenesisTitle.cmake")
 genesisrecomp_add_title(MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/title.json")
 
-# Screen filters run on the CPU every frame: keep them fast in quick builds too
-# (the last -O wins; this file's loops are written to vectorize).
 # Add to Steam downloads its artwork with urlmon on Windows.
 if(WIN32)
     target_link_libraries(BattleTechRecomp PRIVATE urlmon)
 endif()
+# Screen filters run on the CPU every frame, so optimise them in quick builds too
+# (the last -O wins).
 set_source_files_properties(src/screen_filter.c TARGET_DIRECTORY BattleTechRecomp
     PROPERTIES COMPILE_OPTIONS "-O3")
 

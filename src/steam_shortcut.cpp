@@ -1,13 +1,10 @@
-// Add to Steam: adds this copy of the game to the player's Steam library as
-// a non-Steam game, with artwork from SteamGridDB. Adapted from
-// btgarecomp's src/main/steam_shortcut.cpp (from the Rage Wars port).
+// Add to Steam: adds this copy of the game to the Steam library as a
+// non-Steam game, with artwork from SteamGridDB.
 //
-// Steam keeps non-Steam games in userdata/<account>/config/shortcuts.vdf, a
-// binary VDF file: nested maps of typed key/value pairs. Steam reads it when
-// it starts and writes its own copy back when it exits, so it's only changed
-// while Steam is closed. The shortcut's app ID (which names its artwork in
-// config/grid/) is the CRC-32 of its Exe and AppName fields with the top bit
-// set, as Steam computes it for shortcuts added through its own menu.
+// Shortcuts live in userdata/<account>/config/shortcuts.vdf (binary VDF).
+// Steam rewrites that file when it exits, so it is only edited while Steam is
+// closed. The app ID (which names the artwork in config/grid/) is the CRC-32
+// of Exe + AppName with the top bit set, as Steam computes it.
 #include "steam.h"
 
 #include <algorithm>
@@ -37,6 +34,7 @@
 #include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+extern "C" char** environ;
 #endif
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -59,13 +57,9 @@ namespace fs = std::filesystem;
 namespace {
     const char* const kAppName = "BattleTech: A Game of Armored Combat";
 
-    // Steam's artwork for the shortcut, from SteamGridDB: a square or
-    // portrait cover and a wide banner, downloaded only when the player adds
-    // the game, straight into their Steam folder: none of it is part of this
-    // project. Each of Steam's pieces is made from one of them at its own
-    // size (see compose()) and saved in config/grid/ as <app ID><suffix>.jpg.
-    // Chosen by the owner. An empty one is skipped (Steam shows its plain
-    // placeholder there).
+    // Source artwork, downloaded only when the player adds the game. Each
+    // piece in kArt is made from one of these (see compose()) and saved as
+    // config/grid/<app ID><suffix>.jpg. An empty URL is skipped.
     const char* const kArtUrls[] = {
         "https://cdn2.steamgriddb.com/grid/5c3ac993e512cabfced4adbb5589d57d.jpg", // cover (square, 1024x1024)
         "https://cdn2.steamgriddb.com/grid/74bda8d311e42985bbca3695e48e871b.png", // wide banner (920x430)
@@ -220,7 +214,11 @@ namespace {
 
     // --- This copy and Steam ---------------------------------------------------
 
-    std::string utf8(const fs::path& path);
+    // A path as UTF-8 text (what Steam's files hold).
+    std::string utf8(const fs::path& path) {
+        auto text = path.u8string();
+        return std::string(text.begin(), text.end());
+    }
 
     fs::path this_exe() {
 #if defined(_WIN32)
@@ -244,9 +242,8 @@ namespace {
 #else
         std::error_code ec;
         fs::path self = fs::read_symlink("/proc/self/exe", ec);
-        // The AppImage itself, not the program inside it (mounted at a
-        // different place each run). Only when this program is the one
-        // inside it: an AppImage front end can pass its own APPIMAGE on.
+        // In an AppImage, use the AppImage file (its mount point changes each
+        // run). Check APPDIR too: a launcher AppImage can pass APPIMAGE on.
         const char* appimage = std::getenv("APPIMAGE");
         const char* appdir = std::getenv("APPDIR");
         if (appimage && appdir && appdir[0] && !self.empty() &&
@@ -259,12 +256,6 @@ namespace {
         }
         return self;
 #endif
-    }
-
-    // A path as UTF-8 text (what Steam's files hold).
-    std::string utf8(const fs::path& path) {
-        auto text = path.u8string();
-        return std::string(text.begin(), text.end());
     }
 
     std::string quoted(const fs::path& path) {
@@ -307,17 +298,25 @@ namespace {
     }
 
 #if !defined(_WIN32)
-    // Runs a program (no shell) with the AppImage's libraries off its path
-    // and its output dropped; true when it exits 0.
+    // Runs a program (no shell) without the AppImage's libraries and with its
+    // output dropped; true when it exits 0.
     bool run_quietly(std::vector<std::string> args) {
         std::vector<char*> argv;
         for (std::string& a : args) argv.push_back(a.data());
         argv.push_back(nullptr);
+        // Built before fork(): the child of a threaded program may only make
+        // async-signal-safe calls, and unsetenv() isn't one.
+        std::vector<char*> envp;
+        for (char** e = environ; *e != nullptr; ++e) {
+            if (std::strncmp(*e, "LD_LIBRARY_PATH=", 16) != 0 && std::strncmp(*e, "LD_PRELOAD=", 11) != 0) {
+                envp.push_back(*e);
+            }
+        }
+        envp.push_back(nullptr);
         pid_t pid = fork();
         if (pid < 0) return false;
         if (pid == 0) {
-            unsetenv("LD_LIBRARY_PATH");
-            unsetenv("LD_PRELOAD");
+            environ = envp.data();
             int null = open("/dev/null", O_RDWR);
             if (null >= 0) { dup2(null, 1); dup2(null, 2); }
             execvp(argv[0], argv.data());
@@ -339,44 +338,33 @@ namespace {
         if (ec || tmp.empty()) {
             return {};
         }
+        fs::path temp = tmp / ("btech-art-" + std::to_string(std::hash<std::string>{}(url)));
+        std::wstring wide_url(url.begin(), url.end());
+        std::vector<uint8_t> data;
+        if (URLDownloadToFileW(nullptr, wide_url.c_str(), temp.c_str(), 0, nullptr) == S_OK) {
+            data = read_file(temp);
+        }
+        fs::remove(temp, ec);
+        return data;
 #else
         if (ec || tmp.empty()) {
             tmp = "/tmp";
         }
-        // A private folder (mkdtemp): nobody can plant a link at the file's name.
+        // A private folder, so nobody can plant a link at the file's name.
         std::string pattern = utf8(tmp / "btech-art-XXXXXX");
         if (mkdtemp(pattern.data()) == nullptr) {
             return {};
         }
         fs::path folder = pattern;
-#endif
-#if defined(_WIN32)
-        fs::path temp = tmp / ("btech-art-" + std::to_string(std::hash<std::string>{}(url)));
-#else
-        fs::path temp = folder / "art";
-#endif
-#if defined(_WIN32)
-        std::wstring wide_url(url.begin(), url.end());
-        if (URLDownloadToFileW(nullptr, wide_url.c_str(), temp.c_str(), 0, nullptr) != S_OK) {
-            return {};
+        std::string out = utf8(folder / "art");
+        std::vector<uint8_t> data;
+        if (run_quietly({ "curl", "-fsSL", "--max-time", "30", "-o", out, url }) ||
+            run_quietly({ "wget", "-q", "-T", "30", "-O", out, url })) {
+            data = read_file(out);
         }
-#else
-        // The system's curl (or wget), without the AppImage's bundled
-        // libraries on its path.
-        std::string out = utf8(temp);
-        if (!run_quietly({ "curl", "-fsSL", "--max-time", "30", "-o", out, url }) &&
-            !run_quietly({ "wget", "-q", "-T", "30", "-O", out, url })) {
-            fs::remove_all(folder, ec);
-            return {};
-        }
-#endif
-        std::vector<uint8_t> data = read_file(temp);
-#if defined(_WIN32)
-        fs::remove(temp, ec);
-#else
         fs::remove_all(folder, ec);
-#endif
         return data;
+#endif
     }
 
     struct Image {
@@ -459,8 +447,7 @@ namespace {
     Image compose(const Image& cover, int w, int h) {
         float fill = std::max((float)w / cover.width, (float)h / cover.height);
         int fill_w = (int)(cover.width * fill + 0.5f), fill_h = (int)(cover.height * fill + 0.5f);
-        // Blurred: shrunk to a few dozen pixels (averaging), softened, and
-        // scaled back up.
+        // Blur: shrink, soften, scale back up.
         Image back = scaled(softened(shrunk(cover, std::max(1, fill_w / 24), std::max(1, fill_h / 24))), fill_w, fill_h);
         Image out{ w, h, std::vector<uint8_t>((size_t)w * h * 3) };
         int ox = (fill_w - w) / 2, oy = (fill_h - h) / 2;
@@ -761,33 +748,31 @@ btech_steam::Result btech_steam::add_shortcut(const Location& where) {
                     next = std::max(next, std::strtol(existing.key.c_str(), nullptr, 10) + 1);
                 }
             }
+            Node tags;
+            tags.key = "tags";
             Node map;
             map.key = std::to_string(next);
+            map.children = {
+                int_node("appid", app_id),
+                string_node("AppName", kAppName),
+                string_node("Exe", exe_field),
+                string_node("StartDir", start_dir),
+                string_node("icon", utf8(binary)),
+                string_node("ShortcutPath", ""),
+                string_node("LaunchOptions", ""),
+                int_node("IsHidden", 0),
+                int_node("AllowDesktopConfig", 1),
+                int_node("AllowOverlay", 1),
+                int_node("OpenVR", 0),
+                int_node("Devkit", 0),
+                string_node("DevkitGameID", ""),
+                int_node("DevkitOverrideAppID", 0),
+                int_node("LastPlayTime", 0),
+                string_node("FlatpakAppID", ""),
+                tags,
+            };
             shortcuts->children.push_back(std::move(map));
-            entry = &shortcuts->children.back();
         }
-
-        Node tags;
-        tags.key = "tags";
-        if (added) entry->children = {
-            int_node("appid", app_id),
-            string_node("AppName", kAppName),
-            string_node("Exe", exe_field),
-            string_node("StartDir", start_dir),
-            string_node("icon", utf8(binary)),
-            string_node("ShortcutPath", ""),
-            string_node("LaunchOptions", ""),
-            int_node("IsHidden", 0),
-            int_node("AllowDesktopConfig", 1),
-            int_node("AllowOverlay", 1),
-            int_node("OpenVR", 0),
-            int_node("Devkit", 0),
-            string_node("DevkitGameID", ""),
-            int_node("DevkitOverrideAppID", 0),
-            int_node("LastPlayTime", 0),
-            string_node("FlatpakAppID", ""),
-            tags,
-        };
 
         std::vector<uint8_t> out;
         write_map(out, root);
@@ -834,8 +819,8 @@ namespace {
     std::string& g_message = *new std::string;
     std::thread* g_worker = nullptr;
 
-    // Quitting mid-job waits for it, so Steam is reopened and no picture or
-    // shortcuts.vdf is left half-written.
+    // Quitting waits for the job, so no file is left half-written and Steam
+    // gets reopened.
     void join_worker() {
         if (g_worker != nullptr && g_worker->joinable()) {
             g_worker->join();

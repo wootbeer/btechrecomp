@@ -1,10 +1,6 @@
-/* Optional fixes for bugs in the original game (Esc > Fixes). Each one is
- * off by default, so the game plays exactly as the cartridge does unless a
- * fix is switched on. Like the cheats, a fix is a game_hook site
- * (game/game.toml) that changes a register just before an instruction runs;
- * the recompiled code itself is never edited.
- *
- * Settings are kept in fixes.ini beside cheats.ini. */
+/* Esc > Fixes: optional fixes for bugs in the original game, off by default.
+ * Each fix is a game_hook site (game/game.toml) that changes a register before
+ * an instruction runs. Settings kept in fixes.ini. */
 #include <stdio.h>
 #include <string.h>
 
@@ -76,9 +72,9 @@ int btech_fixes_instruction_hook(uint32_t pc) {
     switch (pc) {
     /* PaletteFlashFade ($0161EA), loop at $1620A:
      *   move.w (a0)+,d0 / andi.w #$E,d0 / eori.w #$E,d0 / move.w d0,(a0)+ / dbra d7
-     * runs 64 times from $FFF2DC but steps a0 twice per colour: colour i lands in
-     * slot i+1 and the loop runs over the fade target at $FFF35C. Stepping back
-     * one word before the store writes each colour in place. */
+     * runs 64 times from $FFF2DC but steps a0 twice per colour, so colour i
+     * lands in slot i+1 and the loop overruns the fade target at $FFF35C.
+     * Step back one word before the store. */
     case 0x016214:
         if (s_value[FX_PALETTE_FLASH]) g_cpu.A[0] -= 2;
         break;

@@ -1,11 +1,9 @@
 """Build the BattleTech Recomp Android APK.
 
-Runs the framework's Android backend (segagenesisrecomp/tools/build_android.py)
-with the same setup as build_title.py --platform android, but allows build and
-cache folders on any drive, including C:. build_android.ps1 calls this on
-Windows; it also works on Linux and macOS.
-
     python tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk <sdk>
+
+Calls the engine's build_android.py like build_title.py --platform android does,
+but without its refusal of build folders on C:. build_android.ps1 uses this.
 """
 import argparse
 import os
@@ -44,11 +42,10 @@ def main():
     # The values build_title.py would pass for this title.
     args.engine = None
     args.target = ['BattleTechRecomp']
-    args.prefix = ['btech']
     args.execution = 'hle'
     args.android_mode = 'sonic3k'  # unused by single-cartridge titles
-    # Gradle compiles the engine's Android Java before CMake configures (which is
-    # where lib-patches/ are normally applied), so apply them first.
+    # Gradle compiles the engine's Java before CMake configures, and CMake is
+    # where lib-patches/ are normally applied, so apply them now.
     cmake = shutil.which('cmake')
     if not cmake:
         sys.exit('CMake is required')
@@ -56,8 +53,7 @@ def main():
     sys.path.insert(0, str(ENGINE / 'tools'))
     from build_android import build_android
     build_android(args, TITLE, build, cache, [rom])
-    apks = sorted((build / 'gradle').rglob('*.apk'))
-    for apk in apks:
+    for apk in sorted((build / 'gradle').rglob('*.apk')):
         print('APK:', apk)
 
 

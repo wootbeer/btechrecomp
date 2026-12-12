@@ -1,10 +1,6 @@
-/* Screen filters for the final picture: CRT, Scanlines, LCD, and Bloom.
- *
- * The engine's SDL renderer has no custom shaders, so these run on the CPU at
- * an integer multiple of the game's resolution (sized to the window, 2x-5x)
- * and the result is drawn with linear scaling. The engine calls in from its
- * present path and Esc menu (lib-patches/segagenesisrecomp/).
- */
+/* Screen filters for the final picture: CRT, Scanlines, LCD and Bloom, run on
+ * the CPU (the SDL renderer has no shaders) at 2x-5x and drawn with linear
+ * scaling. Called from the engine via lib-patches/segagenesisrecomp/. */
 #pragma once
 
 #include <stdint.h>
@@ -22,8 +18,8 @@ enum {
     SCREEN_FILTER_COUNT
 };
 
-/* Settings, kept in <exe folder>/video-filters.ini (the engine rewrites
- * settings.ini from its own fields, so these live beside it). */
+/* Settings in <exe folder>/video-filters.ini (the engine rewrites
+ * settings.ini from its own fields, so they cannot live there). */
 void screen_filter_load(const char *path);
 int  screen_filter_save(const char *path);
 

@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Build the Steam Deck / Linux release tarball inside Valve's Steam Runtime 3
-# "sniper" SDK (Debian 11, glibc 2.31), so it runs on any Linux with
-# glibc 2.29 or newer, SteamOS included.
-#
-# Needs Docker (or Podman with a docker alias). The SDK's Python is 3.9 and
-# the build wants 3.10+, so a Python 3.12 is built once inside the SDK and
-# kept in <cache>/python (about 2 minutes the first time).
-#
 # usage: tools/build_deck.sh <rom> [output-dir]
+#
+# Builds the Linux / Steam Deck release tarball inside Valve's Steam Runtime 3
+# "sniper" SDK (glibc 2.31), so it runs on SteamOS and any Linux with glibc 2.29+.
+# Needs Docker. The SDK's Python is 3.9 and the build needs 3.10+, so Python 3.12
+# is built once into <output-dir>/cache/python (about 2 minutes).
 set -euo pipefail
 
+if [ $# -lt 1 ] || [ ! -f "$1" ]; then
+    echo "usage: $0 <rom> [output-dir]" >&2
+    exit 2
+fi
 rom=$(readlink -f "$1")
 out=$(readlink -m "${2:-$PWD/deck-build}")
 src=$(cd "$(dirname "$0")/.." && pwd)

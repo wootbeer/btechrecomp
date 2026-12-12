@@ -1,30 +1,12 @@
-/* Screen filters: see screen_filter.h.
- *
- * CRT follows Timothy Lottes' PUBLIC DOMAIN CRT shader (libretro crt-lottes):
- * gaussian scanlines and pixels in linear light with an aperture-grille mask,
- * flat (no tube curve). LCD follows LCD3x by Gigaherz (PUBLIC DOMAIN, libretro
- * lcd3x). The same three filters as btgarecomp's RT64 ones, done on the CPU at
- * an integer scale k:
- *
- * - Scanlines and LCD (and Bloom alone) depend only on the source pixel and
- *   its position within its k x k block, so each output channel is one lookup
- *   in a table built when the scale or mode changes.
- * - CRT mixes three source pixels across and three lines down, with weights
- *   that again depend only on the position within the block: a horizontal
- *   pass per source line, then each output row mixes three of those rows.
- *   Planar float rows, so the compiler vectorizes it (built at -O3).
- * - Bloom is a gaussian blur at the source resolution, added to the picture
- *   in linear light before the filter, so the glow also takes the scanlines
- *   and mask (as in the shader, where bloom is added before the mask).
- * - The passes run on up to three worker threads, split by rows.
- */
+/* CPU screen filters (see screen_filter.h). CRT follows Timothy Lottes' CRT
+ * shader and LCD follows LCD3x by Gigaherz (both public domain, libretro),
+ * flat, at an integer scale k. Bloom is a gaussian blur added in linear light. */
 #include "screen_filter.h"
 #include "save_file.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #define MAX_SCALE 5
 #define MIN_SCALE 2
@@ -69,8 +51,8 @@ void screen_filter_set_bloom(int on) { s_bloom = on != 0; }
 
 /* --- constants ----------------------------------------------------------- */
 
-/* CRT: Lottes' hardPix -3, hardScan -8, mask 0.5 / 1.5. The scanline and mask
- * darkening is made up with a brightness boost, as the shader's settings do. */
+/* CRT: Lottes' hardPix -3, hardScan -8, mask 0.5 / 1.5, with a brightness
+ * boost to make up for the scanline and mask darkening. */
 static const float kHardPix = -3.0f, kHardScan = -8.0f;
 static const float kMaskDark = 0.5f, kMaskLight = 1.5f, kCrtBoost = 1.35f;
 static const float kBloomAmount = 0.15f;
@@ -164,7 +146,7 @@ static void configure(int w, int k, int mode)
                     float xf = mode == SCREEN_FILTER_LCD
                         ? (4.0f + sinf((sx + 0.5f) / k * 2.0f * kPi + off[c])) / 5.0f : 1.0f;
                     uint8_t *t = s_lut[(sy * k + sx) * 3 + c];
-                    /* As in the shaders, the factors scale the encoded value. */
+                    /* As in the shaders, the factors scale the gamma-encoded value. */
                     for (int v = 0; v < 256; ++v) {
                         float o = v * yf * xf + 0.5f;
                         t[v] = (uint8_t)(o > 255.0f ? 255.0f : o);
@@ -233,11 +215,18 @@ static void parallel(JobFn fn, int n)
     for (int i = 0; i < s_workers; ++i) SDL_SemWait(s_done);
 }
 
-/* --- passes -------------------------------------------------------------- */
+/* --- passes --------------------------------------------------------------
+ *
+ * Scanlines, LCD and Bloom alone depend only on the source pixel and its
+ * position in its k x k block: one table lookup per output channel.
+ * CRT mixes 3 source pixels across and 3 lines down: a horizontal pass per
+ * source line, then each output row mixes three of those rows. Rows are
+ * planar floats so the loops vectorize. Bloom is added before the filter so
+ * the glow also gets the scanlines and mask. */
 
 static struct {
     const uint32_t *pixels;
-    int w, h, stride, k, ow, oh, mode, bloom;
+    int w, h, stride, k, ow, mode, bloom;
 } F;
 
 static const float kBlur[9] = { 0.0276f, 0.0663f, 0.1238f, 0.1802f, 0.2042f,
@@ -380,7 +369,7 @@ int screen_filter_draw(SDL_Renderer *renderer, const uint32_t *pixels,
     configure(w, k, mode);
 
     F.pixels = pixels; F.w = w; F.h = h; F.stride = stride;
-    F.k = k; F.ow = ow; F.oh = oh; F.mode = mode; F.bloom = bloom;
+    F.k = k; F.ow = ow; F.mode = mode; F.bloom = bloom;
     if (mode == SCREEN_FILTER_CRT || bloom) parallel(pass_linear, h);
     if (mode == SCREEN_FILTER_CRT || bloom) parallel(pass_source, h);
     parallel(pass_output, oh);
@@ -395,7 +384,7 @@ int screen_filter_draw(SDL_Renderer *renderer, const uint32_t *pixels,
         SDL_SetTextureScaleMode(s_texture, SDL_ScaleModeLinear);
     }
     if (SDL_UpdateTexture(s_texture, NULL, b_out.p, ow * (int)sizeof(uint32_t)) != 0) {
-        /* A lost device (driver reset) leaves the texture dead: make a new one next frame. */
+        /* Lost device (driver reset): make a new texture next frame. */
         SDL_DestroyTexture(s_texture);
         s_texture = NULL;
         return 0;

@@ -1,22 +1,19 @@
 #!/usr/bin/env bash
-# Linux release tarball for BattleTech Recomp, Steam Deck safe.
-#
-# Run it inside the Steam Runtime 3 "sniper" SDK container (Debian 11,
-# glibc 2.31), on a release build made in that same container; see
-# tools/build_deck.sh, which does both. The tarball then needs only
-# glibc 2.29 or newer on the player's machine, and every other library
-# except the ones that must come from the system:
-#   - glibc itself (libc, libm, libdl, libpthread, librt, ld-linux, ...)
-#   - graphics drivers and their loaders (libGL*, libEGL, libOpenGL, libdrm,
-#     libgbm, libvulkan): they must match the machine's GPU driver
-#   - libwayland-*, libasound, libX11/libxcb, libdbus, libsystemd, libudev:
-#     tied to the running system's daemons, drivers and config
-# The C++ runtime is linked statically, so the system's (newer) libstdc++
-# that the graphics driver loads never clashes with an older bundled one.
-#
 # usage: tools/package_linux.sh <build-dir> <output.tar.gz>
+#
+# Packs a release build into a Linux / Steam Deck tarball. Run it inside the
+# Steam Runtime "sniper" SDK container on a build made there (tools/build_deck.sh
+# does both). Bundles every library except those that must come from the
+# player's system: glibc, GPU drivers and their loaders (GL, EGL, drm, gbm,
+# vulkan), and libs tied to system daemons and config (wayland, asound, X11/xcb,
+# dbus, systemd, udev). libstdc++ is linked statically so it can't clash with the
+# newer one a GPU driver loads.
 set -euo pipefail
 
+if [ $# -ne 2 ]; then
+    echo "usage: $0 <build-dir> <output.tar.gz>" >&2
+    exit 2
+fi
 build=$(cd "$1" && pwd)
 output=$2
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -28,6 +25,7 @@ mkdir -p "$stage/lib" "$stage/licenses/libraries"
 cp -a "$build/bin/$name" "$build/bin/assets" "$build/bin/docs" "$stage/"
 [ -d "$build/bin/tools" ] && cp -a "$build/bin/tools" "$stage/"
 cp "$here/README.md" "$stage/README.md"
+cp "$here/CHANGELOG.md" "$stage/CHANGELOG.md"
 mkdir -p "$stage/docs/btech"
 cp "$here"/docs/*.md "$stage/docs/btech/"
 strip --strip-unneeded "$stage/$name"
@@ -40,7 +38,7 @@ bundle_one() {   # soname path
     [[ $soname =~ $system_lib ]] && return 0
     [ -e "$stage/lib/$soname" ] && return 0
     cp -L "$path" "$stage/lib/$soname"
-    # Its licence: the Debian package's copyright file.
+    # Its licence is the owning Debian package's copyright file.
     pkg=$(dpkg -S "$(readlink -f "$path")" 2>/dev/null | cut -d: -f1 | sed -n 1p) || true
     [ -z "$pkg" ] && { pkg=$(dpkg -S "$path" 2>/dev/null | cut -d: -f1 | sed -n 1p) || true; }
     if [ -n "$pkg" ] && [ -f "/usr/share/doc/$pkg/copyright" ]; then
@@ -50,7 +48,7 @@ bundle_one() {   # soname path
     fi
 }
 
-# A file and every library it loads, and theirs, resolved by the loader.
+# Bundle everything ldd says a file loads.
 bundle_closure() {
     local soname path
     while read -r soname path; do
@@ -59,9 +57,8 @@ bundle_closure() {
 }
 
 bundle_closure "$stage/$name"
-# Loaded at run time (dlopen), so ldd doesn't list them: SDL3 (the
-# system's SDL2 here is sdl2-compat, which loads it), Wayland window
-# decorations and resampling. Bundled with their own dependencies.
+# dlopen'd at run time, so ldd misses them: SDL3 (loaded by sdl2-compat),
+# libdecor (Wayland window decorations) and libsamplerate.
 for soname in libSDL3.so.0 libdecor-0.so.0 libsamplerate.so.0; do
     path=$(ldconfig -p | awk -v s="$soname" '$1==s && /x86-64/ && !f {print $NF; f=1}')
     if [ -z "$path" ]; then
@@ -97,7 +94,7 @@ exec "$HERE/BattleTechRecomp" "$@"
 EOF
 chmod +x "$stage/run.sh" "$stage/$name"
 
-# The program must not need a newer glibc than the Deck has.
+# Show the newest glibc version needed, to check against the glibc 2.29 target.
 need=$(objdump -T "$stage/$name" "$stage"/lib/*.so* | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
 echo "highest glibc symbol: $need"
 

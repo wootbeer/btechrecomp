@@ -1,15 +1,7 @@
-/* Command-line options (COMMAND_LINE.md).
- *
- * Settings: any setting by its id, `--<id>=<value>`, `--<id> <value>` or
- * `--set <id>=<value>`, applied right after the saved settings load and saved
- * with them, as a change in the Esc menu would be. Values: on/off for
- * switches, a choice's name (case and spaces ignored, a prefix will do) or
- * number, numbers in range. Ids are listed by --list-settings.
- *
- * Also: --rom <file>, --play (straight into the game with the last ROM),
- * --fullscreen / --windowed, --add-to-steam, --list-settings, --help.
- * Key and pad bindings: --input.p1.key.<button>=<key name> and
- * --input.p1.pad.<button>=<pad button or axis name>. */
+/* Command-line options (docs/COMMAND_LINE.md): any setting as --<id>=<value>,
+ * --<id> <value> or --set <id>=<value>, applied after the saved settings load
+ * and saved with them. Also --play, --fullscreen, --windowed, --add-to-steam,
+ * --list-settings, --help and player 1 key/pad bindings. */
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,8 +15,7 @@
 #include "steam.h"
 #include "title_ui.h"
 
-/* ------------------------------------------------------------------ */
-/* Settings that live in the runner (settings.ini, video-filters.ini)   */
+/* Runner settings (settings.ini, video-filters.ini) */
 
 typedef struct {
     const char *id, *help;
@@ -32,8 +23,8 @@ typedef struct {
     int minimum, maximum;
     const char *const *choices;
     int choice_count;
-    int *field;              /* g_app_config field, or NULL */
-    int (*get)(void);        /* or these */
+    int *field;              /* g_app_config field; NULL: get/set */
+    int (*get)(void);
     void (*set)(int);
 } RunnerSetting;
 
@@ -44,7 +35,7 @@ static void bloom_set(int v) { screen_filter_set_bloom(v); }
 static int filter_get(void) { return screen_filter_mode(); }
 static void filter_set(int v) { screen_filter_set_mode(v); }
 
-static RunnerSetting s_runner[] = {
+static const RunnerSetting s_runner[] = {
     {"display.fullscreen", "Window mode", RECOMP_RUNTIME_UI_CHOICE, 0, 2, s_fullscreen_names, 3, &g_app_config.fullscreen},
     {"display.window_scale", "Window size as a multiple of 320x224", RECOMP_RUNTIME_UI_INT, 1, 10, NULL, 0, &g_app_config.window_scale},
     {"graphics.linear_filter", "Smooth (bilinear) scaling", RECOMP_RUNTIME_UI_BOOL, 0, 1, NULL, 0, &g_app_config.linear_filter},
@@ -57,8 +48,7 @@ static RunnerSetting s_runner[] = {
 };
 #define RUNNER_COUNT (sizeof s_runner / sizeof s_runner[0])
 
-/* ------------------------------------------------------------------ */
-/* What was asked                                                       */
+/* What was asked */
 
 #define MAX_SETTINGS 128
 static struct { char id[96]; char value[96]; } s_settings[MAX_SETTINGS];
@@ -129,8 +119,7 @@ int title_cli_arg(int argc, char **argv, int *index)
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/* Values                                                               */
+/* Values */
 
 static int same_text(const char *a, const char *b, int prefix)
 {
@@ -220,7 +209,7 @@ static int apply_one(const char *id, const char *text)
     int v;
     if (!strncmp(id, "input.p1.key.", 13) || !strncmp(id, "input.p1.pad.", 13)) return bind_from_name(id, text);
     for (size_t i = 0; i < RUNNER_COUNT; ++i) {
-        RunnerSetting *s = &s_runner[i];
+        const RunnerSetting *s = &s_runner[i];
         if (strcmp(id, s->id)) continue;
         if (!parse_value(text, s->type, s->minimum, s->maximum, s->choices, s->choice_count, &v)) break;
         if (s->field) *s->field = v; else s->set(v);
@@ -241,8 +230,7 @@ static int apply_one(const char *id, const char *text)
     return 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Lists                                                                */
+/* Lists */
 
 static void print_value(RecompRuntimeUiItemType type, int v, const char *const *choices, int count, int minimum)
 {
@@ -263,7 +251,7 @@ static void list_settings(void)
 {
     printf("Settings (--<id>=<value>), with their current values:\n\n");
     for (size_t i = 0; i < RUNNER_COUNT; ++i) {
-        RunnerSetting *s = &s_runner[i];
+        const RunnerSetting *s = &s_runner[i];
         int v = s->field ? *s->field : s->get();
         printf("  %-34s ", s->id); print_value(s->type, v, s->choices, s->choice_count, s->minimum);
         printf("   [");  print_choices(s->type, s->minimum, s->maximum, s->choices, s->choice_count);
@@ -313,44 +301,38 @@ static void print_help(void)
         "portable.txt is there, otherwise in your user profile.\n");
 }
 
-/* ------------------------------------------------------------------ */
+/* `name` in the folder of cheats.ini. */
+static void sibling(char *out, size_t size, const char *cheats_ini, const char *name)
+{
+    snprintf(out, size, "%s", cheats_ini);
+    char *slash = strrchr(out, '/'), *bslash = strrchr(out, '\\');
+    char *end = slash > bslash ? slash : bslash;
+    size_t at = end ? (size_t)(end + 1 - out) : 0;
+    snprintf(out + at, size - at, "%s", name);
+}
 
 int title_cli_apply(const char *cheats_ini)
 {
     if (s_help) { print_help(); return 0; }
     int changed = 0, failed = 0;
-    {
-        /* Steam Deck (Steam sets SteamDeck=1): the first run starts
-         * borderless fullscreen; a window on the 1280x800 screen is fiddly. */
-        const char *deck = getenv("SteamDeck");
-        char path[800];
-        snprintf(path, sizeof path, "%s", cheats_ini);
-        char *slash = strrchr(path, '/'), *bslash = strrchr(path, '\\');
-        char *end = slash > bslash ? slash : bslash;
-        size_t at = end ? (size_t)(end + 1 - path) : 0;
-        snprintf(path + at, sizeof path - at, "settings.ini");
-        FILE *f = fopen(path, "r");
-        if (f) fclose(f);
-        else if (deck && !strcmp(deck, "1") && g_app_config.fullscreen == 0) {
-            g_app_config.fullscreen = 1;
-            ++changed;
-            fprintf(stderr, "[cli] Steam Deck: first run, borderless fullscreen\n");
-        }
+    char path[1200];
+    /* Steam Deck (Steam sets SteamDeck=1): the first run (no settings.ini)
+     * starts borderless fullscreen; a window on its small screen is fiddly. */
+    const char *deck = getenv("SteamDeck");
+    sibling(path, sizeof path, cheats_ini, "settings.ini");
+    if (deck && !strcmp(deck, "1") && g_app_config.fullscreen == 0 && !is_file(path)) {
+        g_app_config.fullscreen = 1;
+        ++changed;
+        fprintf(stderr, "[cli] Steam Deck: first run, borderless fullscreen\n");
     }
     for (int i = 0; i < s_setting_count; ++i) {
         if (apply_one(s_settings[i].id, s_settings[i].value)) ++changed;
         else ++failed;
     }
-    if (changed) {
-        /* Saved with the others, as the Esc menu would. */
-        char path[800];
-        snprintf(path, sizeof path, "%s", cheats_ini);
-        char *slash = strrchr(path, '/'), *bslash = strrchr(path, '\\');
-        char *end = slash > bslash ? slash : bslash;
-        size_t at = end ? (size_t)(end + 1 - path) : 0;
-        snprintf(path + at, sizeof path - at, "settings.ini");
+    if (changed) {   /* saved as the Esc menu would */
+        sibling(path, sizeof path, cheats_ini, "settings.ini");
         app_config_save(path);
-        snprintf(path + at, sizeof path - at, "video-filters.ini");
+        sibling(path, sizeof path, cheats_ini, "video-filters.ini");
         screen_filter_save(path);
         title_ui_save(cheats_ini);
         fprintf(stderr, "[cli] %d setting%s changed\n", changed, changed == 1 ? "" : "s");

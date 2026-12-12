@@ -3,18 +3,18 @@
 
 Usage: python3 tools/coverage_sweep.py <folder with BattleTechRecomp> <rom> [output folder]
 
-Runs these input scripts at turbo speed, each from its own copy of the game folder:
-  chain     win all five missions in a row, through the debriefs and passwords to the ending
-  fail1-5   end mission 1 with each failure code (destroyed on the last life, Star Captain
-            destroyed, timer, bomb)
+Input scripts, each run at turbo speed in its own copy of the game folder:
+  chain     win all five missions in a row, through to the ending
+  fail1/2/3/5  end mission 1 with each failure code (destroyed on the last life,
+            Star Captain destroyed, timer, bomb)
   dual      a two-player game, won
   password  enter STJNNN on the password screen and start mission 2
   target    destroy radar dish 48 in mission 1 (objective-building handlers, Table E)
 
-A run passes when the log reports 0 interpreted 68000 and Z80 instructions and 0 floor runs.
-Screenshots go to the output folder (default: ./coverage-out) for a look by eye.
-On Linux without a display it uses xvfb-run. Missions are ended by writing the end-of-mission
-variables (see docs/DISASSEMBLY.md), so this checks code paths, not difficulty.
+A run passes when the log reports 0 interpreted 68000 and Z80 instructions and
+0 floor runs. Screenshots and logs go to the output folder (default ./coverage-out).
+Without a display on Linux it uses xvfb-run. Missions are ended by writing the
+end-of-mission variables (docs/DISASSEMBLY.md), so this checks code paths, not difficulty.
 """
 import os
 import re
@@ -108,14 +108,17 @@ def run_one(name, script, game_dir, rom, out):
         if sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and shutil.which("xvfb-run"):
             cmd = ["xvfb-run", "-a"] + cmd
         env = dict(os.environ, SDL_AUDIODRIVER="dummy")
-        r = subprocess.run(cmd, cwd=copy, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           timeout=1800)
+        try:
+            r = subprocess.run(cmd, cwd=copy, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               timeout=1800)
+        except subprocess.TimeoutExpired:
+            return name, False, "timed out after 30 minutes"
         log = r.stdout.decode("utf-8", "replace")
         with open(os.path.join(out, f"{name}.log"), "w") as f:
             f.write(log)
         interp = [int(x) for x in re.findall(r"\[NATIVE-SHARE\] processor=\S+ .*?interpreted=(\d+)", log)]
         floor = [int(x) for x in re.findall(r"\[PATH-AUDIT\] code .*?floor_runs=(\d+)", log)]
-        ok = r.returncode == 0 and len(interp) >= 2 and not any(interp) and floor and not any(floor)
+        ok = r.returncode == 0 and len(interp) >= 2 and not any(interp) and bool(floor) and not any(floor)
         return name, ok, f"exit {r.returncode}, interpreted {interp}, floor runs {floor}"
     finally:
         shutil.rmtree(work, ignore_errors=True)

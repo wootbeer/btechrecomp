@@ -1,21 +1,6 @@
-/* Operation REVIVAL (romhacking.net hack #4240, by Vikfield): optional.
- *
- * The hack is an IPS patch. Nearly all of it is data the recompiled code
- * reads from the ROM image at run time: weapon names, descriptions and
- * stats ($08F35B-$08F43C), graphics, the title text and the header
- * checksum. Applying those bytes to the runner's ROM image, g_rom, gives the
- * hack's data. Its only two code changes are the Game Genie patches the
- * Cheats menu already reproduces with instruction hooks:
- *   $010C7A 377C -> 6004  arms don't blow off when overheating
- *   $01EC1C D96B -> 6002  objects (lava, spikes, mines) do no lasting damage
- * so with the hack on, those two hooks are forced on as well.
- *
- * The patch is not part of this project: the player puts the hack's own
- * .ips next to the game. Only versions checked against this ROM are used
- * (v1.2 today, recognised by the .ips file's CRC-32).
- *
- * The setting is kept in mods.ini and applies at the next reset or start,
- * when the game reads its tables fresh. */
+/* Esc > Mods: Operation REVIVAL (romhacking.net hack #4240, by Vikfield).
+ * The player's own .ips (v1.2, checked by CRC-32) is applied to g_rom at the
+ * next reset. Setting kept in mods.ini. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,11 +11,11 @@
 #include "save_file.h"
 #include "cheats.h"
 
-#define ROM_SIZE 0x200000u
+#define GAME_ROM_SIZE 0x200000u   /* BattleTech is 2 MB */
 
 /* CRC-32 of "BattleTech - Operation REVIVAL v1.2.ips" (SHA-256 6e1533fb...aa3d35).
- * Checked against this ROM when added: every record is data except the two
- * code branches below. Another version needs the same check first. */
+ * Every record was checked to be data except the two code patches below;
+ * another version needs the same check. */
 #define K_V12_CRC 0xFAF1D4EAu
 
 static const char *const k_names[] = {
@@ -38,7 +23,11 @@ static const char *const k_names[] = {
     "BattleTech - Operation REVIVAL v1.2.ips",
 };
 
-/* The hack's two code changes, done by the cheat hooks instead. */
+/* The hack is ROM data (weapon names, text and stats at $08F35B-$08F43C,
+ * graphics, title text, header checksum) plus two code changes that match
+ * Game Genie cheats. Those stay out of g_rom; the cheat hooks do them:
+ *   $010C7A 377C -> 6004  arms don't blow off when overheating
+ *   $01EC1C D96B -> 6002  objects (lava, spikes, mines) do no lasting damage */
 static const uint32_t k_code_patches[] = {0x010C7A, 0x01EC1C};
 
 enum { RV_ENABLED, RV_COUNT };
@@ -54,12 +43,10 @@ static RecompRuntimeUiItem s_items[RV_COUNT] = {
 };
 
 static char s_dirs[2][1024];         /* game folder, settings folder */
-static uint8_t *s_patched;           /* the hacked bytes, ROM-sized; NULL = no valid patch */
-static uint8_t *s_original;          /* the original bytes where the patch differs */
+static uint8_t *s_patched;           /* the hacked ROM; NULL = no valid patch */
+static uint8_t *s_original;          /* the ROM without it */
 static int s_active;                 /* the patch is in g_rom now */
 static char s_status[96] = "patch file not found";
-
-/* ------------------------------------------------------------------ */
 
 static uint32_t crc32_of(const uint8_t *p, size_t n)
 {
@@ -94,18 +81,11 @@ static uint8_t *read_all(const char *path, size_t *size)
     return buf;
 }
 
-static int is_code_patch(uint32_t a)
-{
-    for (size_t i = 0; i < sizeof k_code_patches / sizeof k_code_patches[0]; ++i)
-        if (a == k_code_patches[i] || a == k_code_patches[i] + 1) return 1;
-    return 0;
-}
-
-/* Build s_patched from an IPS. 0 if it doesn't fit this ROM. */
+/* Apply an IPS to a copy of rom in out. 0 if it doesn't fit this ROM. */
 static int apply_ips(const uint8_t *ips, size_t n, const uint8_t *rom, uint8_t *out)
 {
     if (n < 8 || memcmp(ips, "PATCH", 5) != 0) return 0;
-    memcpy(out, rom, ROM_SIZE);
+    memcpy(out, rom, GAME_ROM_SIZE);
     size_t i = 5;
     for (;;) {
         if (i + 3 > n) return 0;
@@ -117,11 +97,11 @@ static int apply_ips(const uint8_t *ips, size_t n, const uint8_t *rom, uint8_t *
         if (size == 0) {                                   /* run-length record */
             if (i + 3 > n) return 0;
             uint32_t run = (uint32_t)ips[i] << 8 | ips[i + 1];
-            if (off + run > ROM_SIZE) return 0;
+            if (off + run > GAME_ROM_SIZE) return 0;
             memset(out + off, ips[i + 2], run);
             i += 3;
         } else {
-            if (i + size > n || off + size > ROM_SIZE) return 0;
+            if (i + size > n || off + size > GAME_ROM_SIZE) return 0;
             memcpy(out + off, ips + i, size);
             i += size;
         }
@@ -136,7 +116,7 @@ static void find_patch(void)
     for (int d = 0; d < 2; ++d) {
         if (!s_dirs[d][0]) continue;
         for (size_t k = 0; k < sizeof k_names / sizeof k_names[0]; ++k) {
-            char path[1200];
+            char path[2112];
             snprintf(path, sizeof path, "%s%s", s_dirs[d], k_names[k]);
             size_t n = 0;
             uint8_t *ips = read_all(path, &n);
@@ -148,7 +128,7 @@ static void find_patch(void)
                 free(ips);
                 continue;
             }
-            uint8_t *patched = malloc(ROM_SIZE), *original = malloc(ROM_SIZE);
+            uint8_t *patched = malloc(GAME_ROM_SIZE), *original = malloc(GAME_ROM_SIZE);
             int ok = patched && original && apply_ips(ips, n, g_rom, patched);
             free(ips);
             if (!ok) {
@@ -157,11 +137,10 @@ static void find_patch(void)
                 free(patched); free(original);
                 continue;
             }
-            /* The two code branches are done by hooks: keep the compiled
-             * code's bytes as they are. */
+            /* Keep the original bytes of the two code patches. */
             for (size_t c = 0; c < sizeof k_code_patches / sizeof k_code_patches[0]; ++c)
                 memcpy(patched + k_code_patches[c], g_rom + k_code_patches[c], 2);
-            memcpy(original, g_rom, ROM_SIZE);
+            memcpy(original, g_rom, GAME_ROM_SIZE);
             s_patched = patched;
             s_original = original;
             snprintf(s_status, sizeof s_status, "v1.2");
@@ -183,48 +162,43 @@ static void refresh_label(void)
         snprintf(s_label, sizeof s_label, "Operation REVIVAL: %s", s_status);
 }
 
-/* ------------------------------------------------------------------ */
-
 void revival_set_dirs(const char *game_dir, const char *settings_dir)
 {
     snprintf(s_dirs[0], sizeof s_dirs[0], "%s", game_dir ? game_dir : "");
     snprintf(s_dirs[1], sizeof s_dirs[1], "%s", settings_dir ? settings_dir : "");
     if (!strcmp(s_dirs[0], s_dirs[1])) s_dirs[1][0] = 0;
-    /* The patch is read and checked at the first reset; until then just
-     * say whether a file is there. */
+    /* The patch is checked at the first reset; until then just say whether
+     * a file is there. */
     for (int d = 0; d < 2; ++d)
-        for (size_t k = 0; k < sizeof k_names / sizeof k_names[0]; ++k) {
-            char path[1200];
-            if (!s_dirs[d][0]) continue;
+        for (size_t k = 0; s_dirs[d][0] && k < sizeof k_names / sizeof k_names[0]; ++k) {
+            char path[2112];
             snprintf(path, sizeof path, "%s%s", s_dirs[d], k_names[k]);
             FILE *f = fopen(path, "rb");
             if (f) { fclose(f); snprintf(s_status, sizeof s_status, "patch file found"); return; }
         }
 }
 
-static void put_in_rom(int want);
 int revival_active(void) { return s_active; }
+
+/* Needs s_patched. The code patch bytes are the same in both copies. */
+static void put_in_rom(int want)
+{
+    for (uint32_t a = 0; a < GAME_ROM_SIZE; ++a)
+        if (s_patched[a] != s_original[a]) g_rom[a] = want ? s_patched[a] : s_original[a];
+    s_active = want;
+    fprintf(stderr, "[revival] Operation REVIVAL %s\n", want ? "on" : "off");
+    refresh_label();
+}
 
 int revival_post_reset_before_cheats(void)
 {
-    /* The first reset: g_rom is the verified original now. */
+    /* At the first reset g_rom is the verified original, without cheats. */
     static int looked;
     if (!looked) { looked = 1; find_patch(); }
     int want = s_value[RV_ENABLED] && s_patched;
     if (want == s_active) { refresh_label(); return 0; }
     put_in_rom(want);
     return 1;
-}
-
-static void put_in_rom(int want)
-{
-    for (uint32_t a = 0; a < ROM_SIZE; ++a) {
-        if (s_patched[a] == s_original[a] || is_code_patch(a)) continue;
-        g_rom[a] = want ? s_patched[a] : s_original[a];
-    }
-    s_active = want;
-    fprintf(stderr, "[revival] Operation REVIVAL %s\n", want ? "on" : "off");
-    refresh_label();
 }
 
 int revival_restore_state(int active)
@@ -236,7 +210,6 @@ int revival_restore_state(int active)
                 "file isn't loaded; the game data won't match\n");
         return 0;
     }
-    if (!s_patched) return 1;
     btech_cheats_rom_release();
     put_in_rom(active);
     btech_cheats_post_reset();

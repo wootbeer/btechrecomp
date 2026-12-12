@@ -1,12 +1,9 @@
-"""Draw BattleTech Recomp's app icon and box art: bold brushed-metal letters on
-a dark background.
+"""Draw BattleTech Recomp's app icon and box art.
 
-    python tools/make_icon.py [out.png] [size] [font]   # the icon (512x512):
-                                    # android/res/drawable-nodpi/btech_app_icon.png
-    python tools/make_icon.py --boxart [out.png]        # the cover (512x704): boxart.png
+    python tools/make_icon.py [out.png] [size] [font]   # icon, default android/res/drawable-nodpi/btech_app_icon.png
+    python tools/make_icon.py --boxart [out.png]        # 512x704 cover, default boxart.png
 
-The default font is Inter Display Black (SIL Open Font License); pass another
-bold font file if it is not installed.
+The default font is Inter Display Black (SIL Open Font License), else Arial Black.
 """
 import sys
 from pathlib import Path
@@ -105,8 +102,10 @@ def boxart(font_path):
 
 def main():
     args = sys.argv[1:]
-    font_path = next(f for f in FONTS if Path(f).is_file())
+    font_path = next((f for f in FONTS if Path(f).is_file()), None)
     if args and args[0] == '--boxart':
+        if not font_path:
+            sys.exit('No default font found (Inter Display Black or Arial Black).')
         out = Path(args[1]) if len(args) > 1 else ROOT / 'boxart.png'
         boxart(font_path).save(out, optimize=True)
         print(out)
@@ -115,6 +114,8 @@ def main():
     size = int(args[1]) if len(args) > 1 else 512
     if len(args) > 2:
         font_path = args[2]
+    if not font_path:
+        sys.exit('No default font found; pass a bold font file as the third argument.')
     out.parent.mkdir(parents=True, exist_ok=True)
     icon(font_path, size).save(out, optimize=True)
     print(out)

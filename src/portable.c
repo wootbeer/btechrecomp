@@ -1,18 +1,14 @@
-/* Where settings, save states and saves go (portable mode).
- *
- * With portable.txt in the game's folder, they stay in that folder. Without
- * it, they go to the user profile: %LOCALAPPDATA%\btechrecomp on Windows,
- * $XDG_CONFIG_HOME/btechrecomp (~/.config/btechrecomp) elsewhere.
- *
- * Portable by default: on a first run, with no profile folder yet, the game
- * creates portable.txt. A folder it can't write to (Program Files) gets the
- * profile instead. Earlier builds always used the game's folder, so a folder
- * that already has settings.ini gets portable.txt too, keeping them. */
+/* Where settings, save states, saves and logs go.
+ * With portable.txt next to the game they stay in the game's folder,
+ * otherwise in %LOCALAPPDATA%\btechrecomp or ~/.config/btechrecomp.
+ * A first run creates portable.txt when the game's folder is writable. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #include <direct.h>
 #define make_dir(p) _mkdir(p)
 #else
@@ -23,10 +19,6 @@
 #include "save_file.h"
 #include "revival.h"
 #include "cheats.h"
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#endif
 
 #define APP_FOLDER "btechrecomp"
 
@@ -36,19 +28,38 @@ static int exists(const char *path)
     return stat(path, &st) == 0;
 }
 
+/* Sealed installs can't be written to: a Flatpak (under /app) or a macOS
+ * .app bundle (writing there breaks its signature). A game merely started by
+ * Flatpak Steam also sees FLATPAK_ID, so that isn't checked. */
+static int sealed_install(const char *exe_dir)
+{
+#ifdef __ANDROID__
+    (void)exe_dir;
+    return 1;
+#else
+#ifdef __linux__
+    if (strncmp(exe_dir, "/app/", 5) == 0) return 1;
+#endif
+    return strstr(exe_dir, ".app/Contents/") != NULL;
+#endif
+}
+
+#ifndef __ANDROID__
+/* The profile folder, with a trailing separator. */
 static int profile_dir(char *out, size_t size)
 {
+    int n;
 #ifdef _WIN32
     const char *base = getenv("LOCALAPPDATA");
     if (!base || !*base) return 0;
-    snprintf(out, size, "%s\\" APP_FOLDER "\\", base);
+    n = snprintf(out, size, "%s\\" APP_FOLDER "\\", base);
 #else
     const char *xdg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
-    if (xdg && *xdg) snprintf(out, size, "%s/" APP_FOLDER "/", xdg);
-    else if (home && *home) snprintf(out, size, "%s/.config/" APP_FOLDER "/", home);
+    if (xdg && *xdg) n = snprintf(out, size, "%s/" APP_FOLDER "/", xdg);
+    else if (home && *home) n = snprintf(out, size, "%s/.config/" APP_FOLDER "/", home);
     else return 0;
 #endif
-    return 1;
+    return n > 0 && (size_t)n < size;
 }
 
 static int write_marker(const char *path)
@@ -61,38 +72,23 @@ static int write_marker(const char *path)
           "on Linux).\n", f);
     return fclose(f) == 0;
 }
-
-/* The game's own folder is read-only: it is itself the Flatpak (installed
- * under /app) or sits inside a macOS .app. A game merely started by Flatpak Steam also sees FLATPAK_ID,
- * but its folder is the player's. */
-static int sealed_install(const char *exe_dir)
-{
-    if (!exe_dir) return 0;
-#if defined(__linux__) && !defined(__ANDROID__)
-    if (strncmp(exe_dir, "/app/", 5) == 0) return 1;
 #endif
-    /* Inside a macOS .app: writing there breaks the bundle's signature. */
-    return strstr(exe_dir, ".app/Contents/") != NULL;
-}
 
 int title_data_dir(const char *exe_dir, char *out, size_t size)
 {
 #ifdef __ANDROID__
-    /* The app's own files folder; the engine chose it already. */
+    /* The engine already uses the app's own files folder. */
     (void)exe_dir; (void)out; (void)size;
     return 0;
-#endif
-    /* Flatpak: the game's folder isn't the player's to write. (An AppImage's
-     * folder is: the runner's exe folder is where the .AppImage file sits.) */
+#else
     int sealed = sealed_install(exe_dir);
     char path[1024], profile[700];
     snprintf(path, sizeof path, "%sportable.txt", exe_dir);
-    if (!sealed && exists(path)) return 0;                 /* portable: the game's folder */
+    if (!sealed && exists(path)) return 0;
     int have_profile = profile_dir(profile, sizeof profile);
-    if (!sealed && !(have_profile && exists(profile))) {
-        /* First run of this install, or one from before portable mode. */
-        if (write_marker(path)) return 0;
-    }
+    /* No profile folder yet: a first run, or an install from before portable
+     * mode (settings.ini in the game's folder). Stay portable if we can. */
+    if (!sealed && !(have_profile && exists(profile)) && write_marker(path)) return 0;
     if (!have_profile) return 0;
     if (!exists(profile)) {
         char parent[700];
@@ -109,12 +105,11 @@ int title_data_dir(const char *exe_dir, char *out, size_t size)
     snprintf(out, size, "%s", profile);
     fprintf(stderr, "[portable] settings in %s (put portable.txt next to the game to keep them there)\n", profile);
     return 1;
+#endif
 }
 
-/* ------------------------------------------------------------------ */
-/* Logs: <game folder>/logs, so they are easy to find and attach.       */
-/* Falls back to the settings folder when the game's folder can't be   */
-/* written (Program Files, AppImage, Flatpak, Android).                 */
+/* Logs go to <game folder>/logs so they are easy to find, or to the settings
+ * folder when the game's folder can't be written. */
 
 int console_capture_open_file(const char *path, const char *header);   /* runner */
 void crash_report_set_log_path(const char *path);                       /* runner */
@@ -137,16 +132,12 @@ static int writable_logs(const char *base)
 const char *title_logs_base(const char *exe_dir, const char *data_dir)
 {
     if (s_logs_base[0]) return s_logs_base;
-    int sealed = sealed_install(exe_dir);
-#ifdef __ANDROID__
-    sealed = 1;
-#endif
-    const char *first = sealed ? NULL : exe_dir;
-    const char *second = (data_dir && *data_dir) ? data_dir : exe_dir;
-    if (first && *first && writable_logs(first)) snprintf(s_logs_base, sizeof s_logs_base, "%s", first);
-    else snprintf(s_logs_base, sizeof s_logs_base, "%s", second);
-    /* The engine joins "<base>/logs"; drop a trailing separator so the
-     * path reads cleanly (a "\\/logs" join works but looks odd). */
+    const char *fallback = (data_dir && *data_dir) ? data_dir : exe_dir;
+    if (!sealed_install(exe_dir) && *exe_dir && writable_logs(exe_dir))
+        snprintf(s_logs_base, sizeof s_logs_base, "%s", exe_dir);
+    else
+        snprintf(s_logs_base, sizeof s_logs_base, "%s", fallback);
+    /* The engine appends "/logs"; drop the trailing separator. */
     size_t n = strlen(s_logs_base);
     while (n > 1 && (s_logs_base[n - 1] == '/' || s_logs_base[n - 1] == '\\')) s_logs_base[--n] = 0;
     return s_logs_base;
@@ -155,7 +146,7 @@ const char *title_logs_base(const char *exe_dir, const char *data_dir)
 void title_logs_open(const char *exe_dir, const char *data_dir)
 {
     revival_set_dirs(exe_dir, data_dir);   /* where to look for the REVIVAL .ips */
-    btech_cheats_set_game_dir(exe_dir);   /* cheats.txt may sit next to the game */
+    btech_cheats_set_game_dir(exe_dir);    /* cheats.txt may sit next to the game */
     const char *base = title_logs_base(exe_dir, data_dir);
     char dir[1100], path[1200];
     snprintf(dir, sizeof dir, "%s/logs", base);
@@ -167,8 +158,7 @@ void title_logs_open(const char *exe_dir, const char *data_dir)
         fprintf(stderr, "[logs] %s\n", path);
 }
 
-/* ------------------------------------------------------------------ */
-/* Safe saves (save_file.h)                                             */
+/* Safe saves (save_file.h) */
 
 FILE *save_file_begin(const char *path)
 {
