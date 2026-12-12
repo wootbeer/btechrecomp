@@ -237,9 +237,26 @@ A review of every title-added file found these, all fixed:
   - Destroying radar dish 48 in the first mission is now fully native, with the same result as before.
   - Every other indirect jump in the code was checked, and no other target is missing.
 
+## Round 16 — every function named (2026-12-12)
+
+- **Disassembly, third pass:** all 631 recompiled functions now have names. [game/annotations.csv](game/annotations.csv) has 632 labels (122 confirmed, 457 likely, 53 guesses).
+  - The pass ran in rounds. Each round listed every unnamed function's named callers, named callees and named RAM, so earlier names identified the rest; it stopped when a round found nothing new.
+  - Named in this pass:
+    - intro scenes, briefing typewriter, armory cursor and weapon panel, pause radar, ending scroll;
+    - map unpacking, fires and rubble, ammo pickups, mech sprites and auto-aim;
+    - about 30 small fragments (shared exits and extra entry points).
+  - `$009D40` is `SpawnStarCaptain`. A few older labels were corrected:
+    - `ScatterMapDebris` is now `ExplodeSteppedCell`;
+    - `PauseStatusPage` is now `PauseDrawPage`;
+    - `WaitStartPress` turns out to be called by the pause screen.
+  - Two bugs in the original game, not the recompilation:
+    - `PaletteFlashFade` writes each colour one slot too far;
+    - `MechJumpJets` clears a register before testing it, so its take-off branch never runs.
+  - Checked: every label sits on a recompiled instruction, and names and addresses are unique. All 631 function names appear in the generated C.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and difficulty against a trusted emulator. `tools/coverage_sweep.py` also runs on Windows (it opens windows there).
 2. A real Steam Deck test of the Linux tarball.
-3. Extend the disassembly: name the map-object and enemy-behaviour tables (see the open questions in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md)).
+3. Disassembly: firm up the remaining guesses (see the open questions in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md)).
 4. Android build (later). Keep new code platform-neutral.

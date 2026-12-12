@@ -2,7 +2,7 @@
 
 A labeled map of the 68000 program in **BattleTech: A Game of Armored Combat (USA)**
 (ROM CRC32 `409E5D14`, 2 MB). Code labels are in [`game/annotations.csv`](../game/annotations.csv)
-(482 labels: 98 confirmed, 338 likely, 46 guesses). This page explains how the program fits together,
+(632 labels: 122 confirmed, 457 likely, 53 guesses; every recompiled function is named). This page explains how the program fits together,
 lists the important RAM, and says how the map was made.
 
 Confidence: **confirmed** = checked at run time or unambiguous in the code; **likely** = strong evidence
@@ -93,7 +93,8 @@ tables below.
 | `$FF0562-$FF056A` | W | HudMsg* | HUD text message timer and position | likely | code |
 | `$FF056C` / `$FF0570` / `$FF0578` | W | Dropship X / Y / state | Dropship landing at mission start | likely | code |
 | `$FF0CB6` | 30 x `$44` | ObjectSlots | Objects: `+$1A` type (Table B offset), `+$1C` animation pointer (0 = free), `+$2E`/`+$30` X/Y | confirmed | code, run |
-| `$FF05F6` / `$FF0696` / `$FF0786` | lists | MapItems / Rubble / Fires | Map items picked up by walking near; ruins that hurt a mech; burning fires that make smoke (`$FF0786`, 16 x 8, 150 frames) | guess | code |
+| `$FF05F6` / `$FF0696` / `$FF0786` | lists | MapItems / Rubble / Fires | Hidden map items that appear as pickups when the player comes near; hot rubble that hurts mechs and enemies standing in it (`RubbleDamageTick`; damage, x, y, radius squared); burning fires that make smoke (`$FF0786`, 16 x 8, 150 frames, `UpdateFires`) | likely | code |
+| `$FF0806` | 150 x 8 | PointRecords | Mission index 1: points of the terrain cells `$9E-$A1` that block mechs (`Mission1CellHit`); mission index 0: the first 8 are the material-site smoke timers (`UpdateSiteSmoke`) | likely | code |
 | `$FF14AE` | 250 x 16 | DormantEnemies | Enemies parked off screen (init list offset, HP, position, facing, wake radius); `WakeDormantEnemies` brings them back (88 records in mission 1) | confirmed | code, run |
 | `$FF244E` | 32 x `$80` | EffectSlots | Projectiles: `+$34` type (Table C offset), `+$36` animation (0 = free), `+$3E`/`+$42` X/Y | confirmed | code, run |
 | `$FF344E` | 40 | HudText | Text line of the HUD message ticker | likely | code |
@@ -268,11 +269,17 @@ Names are those in `annotations.csv`; only the main entries are listed here.
 - **Screens and mission flow:** `ShowLicenseScreen` `$019488`, `ShowSegaLogo` `$0029FA`,
   `ShowExtremeLogo` `$019506`, `ShowFASALogo` `$0195F4`, `IntroSequence` `$016A14`, `TitleScreen`
   `$01891C`, `OptionsScreen` `$01A434`, `PasswordScreen` `$01B1AC`, `MissionBriefing` `$0143E8`,
-  `WeaponSelectScreen` `$0117C6`, `PauseScreen` `$011E9E`, `PauseStatusPage` `$012602`,
+  `WeaponSelectScreen` `$0117C6` (helpers `ArmorySetWeapon`, `ArmoryCursorBlink`, `ArmoryMechSprite`,
+  `ArmoryWeaponHighlight`, `LoadWeaponPanelScreen`), `PauseScreen` `$011E9E`, `PauseDrawPage` `$012602` (radar page:
+  `RadarCollectBlips` `$0140C2`, `RadarPageFrame` `$014066` and the `RadarBlip*`/`RadarDraw*` helpers),
   `MissionCompleteScreen` `$0151C8`, `MissionFailedScreen` `$015B3E`, `GameOverDestroyed` `$01998A`,
   `GameOverTimeUp` `$019C66`, `GameOverBomb` `$01A178`, `EndingSequence` `$01900C`,
-  `DualResultScreen` `$01AF34`, `MissionLoad` `$0042EC`, `MissionFrameUpdate` `$009380`,
+  `DualResultScreen` `$01AF34`, intro scenes `IntroScene1`..`IntroScene5` (`$016D74`-`$018012`), briefing text
+  (`LoadBriefingScreen` `$0145B0`, `BriefingTypeText` `$01455C`, `BriefingPutChar`, `BriefingControlCode`,
+  `BriefingAnimateFace`), ending scroll (`EndingScrollADec`/`AInc`/`B`), `PasswordCursorSprites` `$01B7CC`, `MissionLoad` `$0042EC`, `MissionFrameUpdate` `$009380`,
   `Mission0Update`..`Mission4Update` (`$0093EC`, `$0093FA`, `$009470`, `$00940E`, `$00957A`),
+  `UpdateSiteSmoke` `$005BE2` (mission index 0), `SpawnStarCaptain` `$009D40`, `PyramidsCheckAll` `$00B64E`,
+  `RidderkerkCheckComplete` `$00C4B2`, `AssemblyPlantBlast` `$00AC0E`,
   `CheckObjectivesComplete` `$00C3F2`, `MissionTimeoutCheck` `$00A634`, `BombCountdown` `$00947A`.
 - **Input:** `ReadJoypad` `$0022AC` (also demo playback), `ReadControllers` `$00FE1E`,
   `ReadPad1Masked` `$01123E`, held-button masks `$01124E`/`$011280`/`$0112B2`/`$0112BA`,
@@ -280,9 +287,12 @@ Names are those in `annotations.csv`; only the main entries are listed here.
 - **Player mech:** `MechUpdate` `$01C546`, `MechMovePlayer` `$00D4B8`, `MechHoldDirection` `$00DBE2`,
   `PadToLegDirection` `$00DC2A`, `MechAimTorsoFromPad` `$01D896`, `MechTurnTorso` `$01DF3E`,
   `MechTorsoVectors` `$01DF6E`, `MechBuildSprites` `$01C616`, `MechInit` `$010458`,
-  `MechDamageTick` `$01D0DC`, `MechDeathSequence` `$01D264`, `MechRespawnAtCheckpoint` `$01D48C`.
+  `MechDamageTick` `$01D0DC`, `MechDeathSequence` `$01D264`, `MechRespawnAtCheckpoint` `$01D48C`; sprites
+  `MechPoseDispatch` `$01C954` (table `$1C964` by `+$142`), `MechBuildBodySprites` `$01CB4C`, `MechSpriteOrder`
+  `$01C874`; airborne drift `MechApplyDrift`/`MechAirSteerPad`/`MechAirSteerAI`; `MechJumpJets` `$01D4E4` (only its
+  landing path is reachable).
 - **Weapons and ammo:** `MechWeaponButtons` `$01E312`, `MechFireWeapon` `$01E4F2`, `DecrementAmmo`
-  `$01E918`, `MechRecoil` `$01E8EA`, `MechGunMuzzlePos` `$01DFBE`; spawners `SpawnBullet` `$0036E8`,
+  `$01E918`, `MechRecoil` `$01E8EA`, `MechGunMuzzlePos` `$01DFBE`, aim help `MechAutoAim` `$01D95A`; spawners `SpawnBullet` `$0036E8`,
   `SpawnArrowMissile` `$003918`, `SpawnInfernoFlame` `$003B72`, `SpawnGaussShot` `$003DAE`; mines go
   through `$009D2E`. Damage: `ProjectileHitTest` `$01E940`, `MechHitByShot` `$01EAEA`,
   `MechBumpDamage` `$01EBE2`, `MechCheckDestroyed` `$01EC8C`.
@@ -291,20 +301,23 @@ Names are those in `annotations.csv`; only the main entries are listed here.
   `$009EBA`, `EnemyInit` `$00CE5A`, `EnemyApplyInitList` `$00CEA0`, `EnemyMakeDormant` `$009F3A`,
   `SpawnAerotechs` `$00967E`, `RivalMechCheckpoint` `$009584`; objects `AllocObjectSlot` `$005F3A`,
   `UpdateObjects` `$006800` (Table B), `SpawnExplosion` `$006000`, `SpawnSmoke` `$006114`,
-  `SpawnPickup` `$00631C`; collision `BuildCollisionList` `$01FCC4`, `CollisionQuery` `$01FC5C`,
-  `MapPointBlocked` `$01FDBC`.
+  `SpawnPickup` `$00631C`, pickup handlers (table `$6982`: `PickupRepair`, `AmmoPickup*`, `RefillAmmoFromList`;
+  the ammo ones also refill on a respawn), fires and rubble (`StartFire`, `UpdateFires`, `RubbleDamageTick`); collision `BuildCollisionList` `$01FCC4`, `CollisionQuery` `$01FC5C`,
+  `MapPointBlocked` `$01FDBC`, `MapBoxBlocked` `$01FAEA`, `MapBoxHighCells` `$01FA96`.
 - **Effects / projectiles:** `AllocEffectSlot` `$0034CE`, `UpdateEffects` `$003584` (Table C),
   `BuildEffectSprites` `$0035EE`, handlers `EffBullet` `$0037A6`, `EffHomingMissile` `$0039BE`,
   `EffInferno` `$003C0A`, `EffGaussShot` `$003E30`, `EffEnemyShot` `$00403E`.
 - **Camera and map:** `CameraUpdate` `$01BDDA`, `CameraComputeTarget` `$01BEE0`,
-  `CameraSnapToTarget` `$01C0C8`, `CameraFollowTarget` `$01C178`, `ScrollMapPlane` `$00318A`,
-  `InitMapGeometry` `$0048B4`, `AnimateMapTiles` `$00458E`, `RedrawMapCellAt` `$00C800`,
+  `CameraSnapToTarget` `$01C0C8`, `CameraFollowTarget` `$01C178` (`CameraStepX`/`CameraStepY`), `ScrollMapPlane` `$00318A`,
+  `InitMapGeometry` `$0048B4`, `DrawMapTileStrip` `$002B58`, `BuildMapLayers` `$00EAEC` (unpacks the map
+  layers and numbers the target buildings), `AnimateMapTiles` `$00458E`, `RedrawMapCellAt` `$00C800`,
   `ReloadMapGraphics` `$01C2EE`.
 - **HUD:** `LoadMissionHUD` `$0105F4`, `HUD_DrawDamageBar` `$0106EA`, `HUD_DrawAmmo` `$010936`,
   `HUD_DrawEnemyMechBar` `$010B76`, `HUD_DrawTimer` `$010E7A`, `EnemyMechProximity` `$01D01A`,
   `StartMessageTicker` `$005496`, `UpdateHUDMessage` `$005688`, sprites `BuildSpriteList` `$005302`.
 - **Sound interface (Z80):** `Z80LoadDriver` `$001D84`, `SoundDriverInit` `$001E7A`, `SoundPlay`
-  `$001EBA` (Z80 command `$10`+id), `SoundRelease` `$001EE0` (`$12`), `SoundStopAll` `$001F1C` (`$16`);
+  `$001EBA` (Z80 command `$10`+id), `SoundRelease` `$001EE0` (`$12`), `SoundStopAll` `$001F1C` (`$16`); `Z80CmdBegin` pops its return address, so the code after each call
+  to it is a separate entry (`SoundPlay_Body`, `Z80SendByteArg_Body`, ...);
   the 68000 queue `SoundQueueStart` `$00E53C`, `SoundQueueStop` `$00E56C`, `SoundQueueFlush`
   `$00E5F8`, `SoundPlayPriority` `$00E650`. Commands go into a 64-byte ring at Z80 `$1B40`, write
   index at Z80 `$0036`; Z80 `$1B20`/`$1B21` is a DMA handshake (`Z80WaitIdle` `$001D0A`).
@@ -417,6 +430,16 @@ DESTROYED, `$FF4EC0` set). The 19 handlers and `$009D40` are now seeds in `btech
 fully native and sets the same flag. A check of every other indirect `jsr`/`jmp` site in the code found no
 further undecoded targets (`$00D684`, which calls through `+$26E`, is never called).
 
-Open questions: about 150 small functions are still unnamed (mostly menu-screen, intro and armory helpers);
-the exact sprites of the aircraft entries (`$403A8`, `$40488`) and of `$3FDF0`; what sets `$FF057D` (mission
-index 0 record callback); what `$009D40` does.
+Third pass: the 150 unnamed functions are named (53 of all labels are guesses). About 30 are fragments:
+continuations after `Z80CmdBegin`, shared tails and exits, alternate entries (`QueueDMARegsSaved`,
+`SpawnSmokeD5`, `MechGunMuzzlePosDir`), table entries (dropship parts `$24-$34`, `EffTableNop`, `PickupNop`,
+`MapObjNop`, `MechPoseNone`) and the exception stubs `LineEmuTrapLoop` / `TrapRte`. `$009D40` is
+`SpawnStarCaptain`: the last event-`$16` target brings out the Star Captain where it fell. Renamed:
+`ScatterMapDebris` -> `ExplodeSteppedCell` (it explodes the special cell a mech steps on), `PauseStatusPage` ->
+`PauseDrawPage` (it draws every pause page, the radar included). `WaitStartPress` is called by `PauseScreen`
+(the first passes missed pc-relative calls). Two oddities in the original code, not the recompiler:
+`PaletteFlashFade` writes each colour one word too far, and `MechJumpJets` clears its trigger before testing it.
+
+Open questions: the exact sprites of the aircraft entries (`$403A8`, `$40488`) and of `$3FDF0`; what sets
+`$FF057D` (mission index 0 record callback); which mechs use poses `$A` and `$C` (`MechPoseASprites`,
+`MechPoseCSprites`); the building-numbering details in `BuildMapLayers` (its helpers are guesses).
