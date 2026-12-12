@@ -27,6 +27,7 @@ enum {
     IN_KEY_FIRST, IN_KEY_LAST = IN_KEY_FIRST + GB_COUNT - 1,
     IN_PAD_FIRST, IN_PAD_LAST = IN_PAD_FIRST + GB_COUNT - 1,
     IN_RESET,
+    IN_SC_SAVE, IN_SC_LOAD, IN_SC_REWIND, IN_SC_CLEAR,
     IN_INTEGER_SCALE, IN_SKIP_LAUNCHER,
     IN_COUNT
 };
@@ -53,11 +54,22 @@ static void save_bindings(void)
 static int s_capture = -1;
 static Uint32 s_capture_started;
 
+/* Pad buttons by the names printed on an Xbox-style pad. */
+static const char *button_name(int code)
+{
+    static const char *const names[] = {
+        "A", "B", "X", "Y", "Back", "Guide", "Start", "Left stick click", "Right stick click",
+        "LB", "RB", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Misc", "Paddle 1",
+        "Paddle 2", "Paddle 3", "Paddle 4", "Touchpad"};
+    if (code >= 0 && code < (int)(sizeof names / sizeof names[0])) return names[code];
+    const char *n = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)code);
+    return n ? n : "?";
+}
+
 static const char *pad_bind_name(const GamepadBind *b, char *buf, size_t size)
 {
     if (b->kind == GP_BIND_BUTTON) {
-        const char *n = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)b->code);
-        snprintf(buf, size, "%s", n ? n : "?");
+        snprintf(buf, size, "%s", button_name(b->code));
     } else if (b->kind == GP_BIND_AXIS) {
         const char *n = SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)b->code);
         snprintf(buf, size, "%s%s", n ? n : "?", b->axis_dir < 0 ? "-" : "+");
@@ -67,9 +79,38 @@ static const char *pad_bind_name(const GamepadBind *b, char *buf, size_t size)
     return buf;
 }
 
+/* A state shortcut's button, as the row shows it. */
+static const char *shortcut_name(int code, int original, char *buf, size_t size)
+{
+    if (code == INPUT_SHORTCUT_NONE || !g_input_map.shortcuts.enabled) return "(none)";
+    if (code == INPUT_SHORTCUT_ORIGINAL) {
+        if (original < 0) return "Back + right stick click";
+        snprintf(buf, size, "%s (3-button pad only)", button_name(original));
+        return buf;
+    }
+    snprintf(buf, size, "%s", button_name(code));
+    return buf;
+}
+
+static int *shortcut_slot(int row)
+{
+    InputShortcuts *s = &g_input_map.shortcuts;
+    return row == IN_SC_SAVE ? &s->save_button : row == IN_SC_LOAD ? &s->load_button : &s->rewind_button;
+}
+
 static void refresh_labels(void)
 {
     const PlayerInput *pi = &g_input_map.p[P1];
+    static const char *const sc_names[] = {"Save state", "Load state", "Rewind"};
+    static const int sc_original[] = {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, -1};
+    for (int r = IN_SC_SAVE; r <= IN_SC_REWIND; ++r) {
+        char buf[64];
+        if (s_capture == r)
+            snprintf(s_labels[r], sizeof s_labels[r], "%s: press button (5s)", sc_names[r - IN_SC_SAVE]);
+        else
+            snprintf(s_labels[r], sizeof s_labels[r], "%s: %s", sc_names[r - IN_SC_SAVE],
+                     shortcut_name(*shortcut_slot(r), sc_original[r - IN_SC_SAVE], buf, sizeof buf));
+    }
     for (int b = 0; b < GB_COUNT; ++b) {
         int row = IN_KEY_FIRST + b;
         if (s_capture == row) {
@@ -110,7 +151,7 @@ static void build_items(void)
             "Select, then press player 1's pad button or push the stick or trigger to use. Esc cancels (or wait 5 seconds), Delete clears. A button another one uses is swapped with it.", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
     }
     s_items[IN_RESET] = (RecompRuntimeUiItem){"input.p1.reset", "Input", "Reset player 1 controls",
-        "Put player 1's keys, pad buttons, device, pad type and deadzone back to the defaults.", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
+        "Put player 1's keys, pad buttons, state buttons, device, pad type and deadzone back to the defaults.", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
     s_items[IN_INTEGER_SCALE] = (RecompRuntimeUiItem){"graphics.integer_scale", "Video", "Integer scaling",
         "Scale the picture by whole numbers only, for even pixels.", RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL};
     s_items[IN_SKIP_LAUNCHER] = (RecompRuntimeUiItem){"launcher.skip", "Video", "Skip the launcher",
@@ -120,6 +161,14 @@ static void build_items(void)
         "Start the game directly next time. To get the launcher back, start the game with --launcher or turn this off again.",
 #endif
         RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL};
+    for (int r = IN_SC_SAVE; r <= IN_SC_REWIND; ++r)
+        s_items[r] = (RecompRuntimeUiItem){r == IN_SC_SAVE ? "input.p1.state_save" : r == IN_SC_LOAD ? "input.p1.state_load" : "input.p1.state_rewind",
+            "Input/State buttons", s_labels[r],
+            "Select, then press player 1's pad button for this. That button then does only this, not a game button. Esc cancels (or wait 5 seconds), Delete unbinds.",
+            RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
+    s_items[IN_SC_CLEAR] = (RecompRuntimeUiItem){"input.p1.state_clear", "Input/State buttons", "Unbind all three",
+        "Free these buttons for the game. Save and load states from System in this menu, or F5 to F8 on a keyboard.",
+        RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, NULL, 0, NULL};
     refresh_labels();
 }
 
@@ -142,7 +191,8 @@ void input_ui_refresh(void)
  * Gamepad buttons page are all actions, so the menu never reads them. */
 void input_ui_tick(void)
 {
-    if (s_capture >= IN_PAD_FIRST && s_capture <= IN_PAD_LAST &&
+    if (((s_capture >= IN_PAD_FIRST && s_capture <= IN_PAD_LAST) ||
+         (s_capture >= IN_SC_SAVE && s_capture <= IN_SC_REWIND)) &&
         SDL_GetTicks() - s_capture_started > 5000) {
         s_capture = -1;
         refresh_labels();
@@ -195,7 +245,16 @@ int input_ui_set(const char *key, int v, int *accepted)
 int input_ui_action(const char *key)
 {
     int i = find_key(key);
-    if (i >= IN_KEY_FIRST && i <= IN_PAD_LAST) {
+    if (i == IN_SC_CLEAR) {
+        g_input_map.shortcuts.save_button = INPUT_SHORTCUT_NONE;
+        g_input_map.shortcuts.load_button = INPUT_SHORTCUT_NONE;
+        g_input_map.shortcuts.rewind_button = INPUT_SHORTCUT_NONE;
+        s_capture = -1;
+        refresh_labels();
+        save_bindings();
+        return 1;
+    }
+    if ((i >= IN_KEY_FIRST && i <= IN_PAD_LAST) || (i >= IN_SC_SAVE && i <= IN_SC_REWIND)) {
         s_capture = i;
         s_capture_started = SDL_GetTicks();
         refresh_labels();
@@ -206,7 +265,9 @@ int input_ui_action(const char *key)
         InputMap saved = g_input_map;
         input_map_init_defaults();
         PlayerInput fresh = g_input_map.p[P1];
+        InputShortcuts shortcuts = g_input_map.shortcuts;   /* state buttons back to unbound */
         g_input_map = saved;
+        g_input_map.shortcuts = shortcuts;
         memcpy(fresh.gamepad_guid, saved.p[P1].gamepad_guid, sizeof fresh.gamepad_guid);
         fresh.gamepad_order = saved.p[P1].gamepad_order;
         fresh.gamepad_instance = saved.p[P1].gamepad_instance;
@@ -242,6 +303,10 @@ static int same_pad_bind(const GamepadBind *x, const GamepadBind *y)
 
 static void bind_pad(PlayerInput *pi, int b, GamepadBind nb)
 {
+    /* A state shortcut on this button would hide it from the game: free it. */
+    if (nb.kind == GP_BIND_BUTTON)
+        for (int r = IN_SC_SAVE; r <= IN_SC_REWIND; ++r)
+            if (*shortcut_slot(r) == nb.code) *shortcut_slot(r) = INPUT_SHORTCUT_NONE;
     for (int o = 0; o < GB_COUNT; ++o)
         if (o != b && same_pad_bind(&pi->pad[o], &nb)) pi->pad[o] = pi->pad[b];
     pi->pad[b] = nb;
@@ -290,6 +355,28 @@ int input_ui_event(const SDL_Event *ev, RecompRuntimeUi *ui)
             recomp_runtime_ui_open(ui);
             return 1;
         }
+    }
+    if (s_capture >= IN_SC_SAVE && s_capture <= IN_SC_REWIND) {
+        switch (ev->type) {
+        case SDL_KEYDOWN:
+            if (ev->key.repeat) return 1;
+            if (ev->key.keysym.scancode == SDL_SCANCODE_DELETE) *shortcut_slot(s_capture) = INPUT_SHORTCUT_NONE;
+            end_capture();   /* Delete unbinds; any other key (Esc, Back) cancels */
+            return 1;
+        case SDL_KEYUP: case SDL_CONTROLLERBUTTONUP: case SDL_CONTROLLERAXISMOTION:
+            return 1;
+        case SDL_CONTROLLERBUTTONDOWN: {
+            if (SDL_GetTicks() - s_capture_started < 150 || !from_p1_pad(ev->cbutton.which)) return 1;
+            int code = ev->cbutton.button;
+            for (int r = IN_SC_SAVE; r <= IN_SC_REWIND; ++r)
+                if (*shortcut_slot(r) == code) *shortcut_slot(r) = INPUT_SHORTCUT_NONE;
+            *shortcut_slot(s_capture) = code;
+            g_input_map.shortcuts.enabled = 1;
+            end_capture();
+            return 1;
+        }
+        }
+        return 0;
     }
     if (s_capture >= 0) {
         int b = s_capture <= IN_KEY_LAST ? s_capture - IN_KEY_FIRST : s_capture - IN_PAD_FIRST;

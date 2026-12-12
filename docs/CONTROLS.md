@@ -24,10 +24,17 @@ Press **Esc** in game for the menu, then **Input**:
 | Stick deadzone | How far the left stick moves before it counts (5-90%) |
 | Keyboard keys | One row per Genesis button. Select it, then press the key. Esc or any pad button cancels, Delete clears. F1-F12 are kept for the game's own shortcuts. |
 | Gamepad buttons | The same for player 1's pad: press a button, or push a stick or trigger. Esc cancels, and so does waiting 5 seconds (for a Steam Deck with no keyboard). Delete clears. |
-| Reset player 1 controls | Back to the defaults |
+| State buttons | Save state, Load state and Rewind on player 1's pad. Select one, then press the button. That button then does only this, not a Genesis button. Esc or waiting 5 seconds cancels, Delete unbinds. **Unbind all three** frees them for the game. |
+| Reset player 1 controls | Back to the defaults, state buttons included |
 
 A key or button that another Genesis button already uses is swapped: that
-button gets the old one.
+button gets the old one. Binding a Genesis button to a pad button that a
+state button uses unbinds the state button.
+
+Save and load start unbound, so LB and RB are free for the game (earlier
+versions used them; Reset player 1 controls or Unbind all three drops them
+from an existing `settings.ini`). Rewind starts on Back + right stick click.
+States are always in the menu's **System** page, and on F5-F8 on a keyboard.
 
 Changes take effect at once and are saved to `settings.ini`, the same file
 the launcher uses, so the launcher shows them too.
@@ -37,7 +44,9 @@ The menu opens with Esc on the keyboard, or with **Back + Start** together on
 a controller (Back is View / Select / the ⧉ button on a Steam Deck).
 
 **Video** also has **Integer scaling** and **Skip the launcher** (start with
-`--launcher` to get the launcher back).
+`--launcher` to get the launcher back; on Android, tap **Open launcher**).
+
+On a phone, swipe the menu up and down to reach every page.
 
 Notes:
 

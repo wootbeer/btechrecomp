@@ -1,0 +1,13 @@
+--- a/runner/input_map.c
++++ b/runner/input_map.c
+@@ -45,7 +45,9 @@
+ void input_map_init_defaults(void)
+ {
+     memset(&g_input_map, 0, sizeof(g_input_map));
+-    g_input_map.shortcuts=(InputShortcuts){1,INPUT_SHORTCUT_ORIGINAL,INPUT_SHORTCUT_ORIGINAL,INPUT_SHORTCUT_ORIGINAL,0};
++    /* btechrecomp: save and load states start unbound, so the shoulders are
++     * free for the game; Input > State buttons binds them. */
++    g_input_map.shortcuts=(InputShortcuts){1,INPUT_SHORTCUT_NONE,INPUT_SHORTCUT_NONE,INPUT_SHORTCUT_ORIGINAL,0};
+     s_gameplay_blocked = 0;
+ 
+     PlayerInput *p1 = &g_input_map.p[0];
