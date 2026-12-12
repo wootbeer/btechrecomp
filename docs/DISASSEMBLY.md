@@ -1,8 +1,8 @@
 # BattleTech disassembly map
 
-A first labeled map of the 68000 program in **BattleTech: A Game of Armored Combat (USA)**
+A labeled map of the 68000 program in **BattleTech: A Game of Armored Combat (USA)**
 (ROM CRC32 `409E5D14`, 2 MB). Code labels are in [`game/annotations.csv`](../game/annotations.csv)
-(224 labels: 80 confirmed, 135 likely, 9 guesses). This page explains how the program fits together,
+(482 labels: 98 confirmed, 338 likely, 46 guesses). This page explains how the program fits together,
 lists the important RAM, and says how the map was made.
 
 Confidence: **confirmed** = checked at run time or unambiguous in the code; **likely** = strong evidence
@@ -60,6 +60,7 @@ waiting for `$FFFF0004` to change.
 | 1 | Player mech destroyed (on the last life it ends the game; otherwise respawn) | `$01D36A` |
 | 2 | Star Captain (enemy type `$63`) destroyed | `$00D9E4`, `$01EA2E` |
 | 3 | Mission timer ran out | `$00A654` |
+| 4 | Mission index 0: the central assembly plant was destroyed before the material gathering sites (`$FF4ED1` clear); `$FFCA68` starts at 15, sound `$75`, no fade, then the `GameOverBomb` sequence | `$00B804` (`AssemblyPlantDestroyed`, Table E) |
 | 5 | Bomb timer ran out | `$00954C` |
 
 Mission index `$FFCB36` (0-4) is not the play order. Checked by playing each one (briefing text and
@@ -92,20 +93,35 @@ tables below.
 | `$FF0562-$FF056A` | W | HudMsg* | HUD text message timer and position | likely | code |
 | `$FF056C` / `$FF0570` / `$FF0578` | W | Dropship X / Y / state | Dropship landing at mission start | likely | code |
 | `$FF0CB6` | 30 x `$44` | ObjectSlots | Objects: `+$1A` type (Table B offset), `+$1C` animation pointer (0 = free), `+$2E`/`+$30` X/Y | confirmed | code, run |
-| `$FF14AE` | 250 x 16 | EnemyLog | Records of removed enemies (type, position) | likely | code |
+| `$FF05F6` / `$FF0696` / `$FF0786` | lists | MapItems / Rubble / Fires | Map items picked up by walking near; ruins that hurt a mech; burning fires that make smoke (`$FF0786`, 16 x 8, 150 frames) | guess | code |
+| `$FF14AE` | 250 x 16 | DormantEnemies | Enemies parked off screen (init list offset, HP, position, facing, wake radius); `WakeDormantEnemies` brings them back (88 records in mission 1) | confirmed | code, run |
 | `$FF244E` | 32 x `$80` | EffectSlots | Projectiles: `+$34` type (Table C offset), `+$36` animation (0 = free), `+$3E`/`+$42` X/Y | confirmed | code, run |
 | `$FF344E` | 40 | HudText | Text line of the HUD message ticker | likely | code |
 | `$FF4074` | W | TileAnimPhase | 0-3, which quarter of the animated tiles steps this frame | likely | code |
 | `$FF4090` | L | MissionRecord | Current mission record (`$5A` bytes; callbacks at `+$42/+$46/+$4A`, spawn list `+$2A`) | confirmed | code, run |
 | `$FF40A0-$FF40A5` | 3 W | RandomState | `Random` (`$00F02A`) state | confirmed | code, run |
-| `$FF4104` | L | MissionScriptPtr | Per-mission table chosen in `$009B5A` | likely | code |
+| `$FF409A` / `$FF443A` | W / 12 B each | SpawnPoints | Count / list of enemy spawn points from the map list (x, y, init list or object code, facing, radius) | likely | code |
+| `$FF409C` / `$FF48EA` | W / 8 B each | Mortars | Mission index 0 mortar positions (`Mission0Mortars`) | likely | code |
+| `$FF409E` / `$FF49EA` | W / 12 B each | MapTargets | Destructible map targets: cell, x, y, hit points, drop, event code (`$10-$1F` selects a Table E handler) | confirmed | code, run |
+| `$FF40D6` / `$FF4246` | W / 10 B each | PyramidGuns | Mission index 1 guns powered by the four pyramids | likely | code |
+| `$FF40BC` / `$FF40BE` | W | RivalTarget | Where the computer mech steers (the player) | likely | code |
+| `$FF40DA-$FF40DE` | 3 W | RivalRespawn | Position used to re-place the rival mech (map code `$B4`) | guess | code |
+| `$FF40E6-$FF40F5` | 4 L | SpawnTables | Four pointers per mission from `$89FB4` + 16 x `$FFCB36`: T0 (map units), T1 (mines, pop-up gun, flyover, Star Captain), and the bay-door tables used by object codes `$21-$30` | confirmed | code, run |
+| `$FF40F6` `$FF40F8` `$FF40FA` `$FF40FE` `$FF4100` `$FF4102` `$FF4EBC` `$FF4EBE` | W | TargetCounters | Parts left of each objective; counted up by the map list, down by the Table E handlers | likely | code |
+| `$FF4104` | L | MissionScriptPtr | Per-mission table chosen in `$009B5A` (shot speed factor in `EnemyAimSetup`) | likely | code |
 | `$FF4106` | `$140` | EnemyTemplate | Scratch enemy built before copying to a slot | confirmed | code |
-| `$FF4EC0-$FF4EC5` | 6 B | ObjectiveFlags | All six set = mission complete (`$00C3F2`) | confirmed | code |
+| `$FF4DAA` | 256 B | TargetIndexByCell | Map cell type -> map target number + 1 | likely | code |
+| `$FF4EAA` | B | AIMechMoving | Set while `MechMoveAI` runs (computer-driven mech) | likely | code |
+| `$FF4EAC-$FF4EB3` / `$FF4ECC-$FF4ECF` | 4 W / 4 B | Pyramids | Mission index 1: target number of each power pyramid / pyramid destroyed | likely | code |
+| `$FF4EC0-$FF4EC5` | 6 B | ObjectiveFlags | All six set = mission complete (`$00C3F2`); `$FF4EC3` = Star Captain rescued (`StarCaptainRescueCheck`) | confirmed | code |
+| `$FF4ED0-$FF4EE2` | B each | MissionFlags | Per-mission objective flags (launch sites `$4ED0`, gathering sites `$4ED1`, ..., radar jammers `$4EE1`, genetic material `$4EE2`) | likely | code |
 | `$FF4ED9-$FF4EDC` | 4 B | BombPieces | Bomb pieces carried (status page "carrying N bomb pieces") | likely | code |
 | `$FF4EE8` | B | CaptainRescued | Set by `$00B8DE` with the success message | guess | code |
+| `$FF4EFE` / `$FF4F06` | 4 W / W | MapFlash | Map rectangle redrawn highlighted and its restore timer (`MapFlashRestore`) | guess | code |
 | `$FF4F0A` / `$FF4F3A` | 8 B each / W | Checkpoints / count | Respawn checkpoints (X, Y, ...) | likely | code |
 | `$FF4F50` | 2 B each, `$FF` end | SoundQueue | (kind, id) pairs; kind 1 = start, 0 = stop; flushed every other frame | confirmed | code |
 | `$FF4F78` | buffer | DecompBuffer | Output of `DecompressELMR` | confirmed | code |
+| `$FF5C5C` / `$FF755C` / `$FF8E5C` / `$FFA75C` | `$1900` B each | MapLayers | Per-cell map layers (door/visibility, overlay, target cells, target cell ids); patched when buildings fall (`ApplyMapPatch`) | likely | code |
 | `$FFC25C` / `$FFCB60` | buffer / L | DMAQueue / end pointer | VDP register words queued for the next flush; `$FFCB5E` = queue mode on | confirmed | code |
 | `$FFCA5C` | W | MapTileSet | Tile set / zoom graphics index (2 at mission start) | likely | code |
 | `$FFCA5E` | W | ZoomShift | 0 normal, 1 = zoomed out x2 (dual mode, mechs far apart) | likely | code |
@@ -138,8 +154,8 @@ tables below.
 | `$FFF2DC` | 64 W | PaletteCurrent | Uploaded to CRAM in V-blank | confirmed | code |
 | `$FFF35C` | 64 W | PaletteTarget | Fade target (lines at `$F35C/$F37C/$F39C/$F3BC`) | confirmed | code |
 | `$FFF3DE` / `$FFF3E2` / `$FFF3E3` | W / B / B | FadeSpeed / FadeActive / CRAMDirty | Palette fade control | confirmed | code |
-| `$FFF3EC` | B | DoubleStep | When set, object/effect/mech handlers run twice per frame | guess | code |
-| `$FFF770` | B | MissionScriptFlag | Cleared at mission load, set by record callback `$008E12` | guess | code |
+| `$FFF3EC` | W (read as B) | DoubleStep | Unused catch-up switch: the effect, object, mech and enemy-animation loops run a second step when its high byte is set, but the only writes clear it (twice per loop pass); 0 in every dump | confirmed | code, run |
+| `$FFF770` | B | RadarJammed | Set at mission start for mission indexes 3 and 4 (`RecordStartRadarJam`), cleared when the radar sites / jammers fall; the pause radar page checks it | likely | code |
 | `$FFF771` | B | LightningOn | Lightning flash effect | likely | code |
 | `$FFF772` | B | MissionSuccess | Set with end code 0 | confirmed | code |
 | `$FFF776` | B | DemoAbort | A button during the demo; restores `$FFCB38..` | likely | code |
@@ -148,6 +164,7 @@ tables below.
 | `$FFF810` / `$FFF81A` | W | FireWeaponType / FireSlot | Scratch for `MechFireWeapon` | confirmed | code |
 | `$FFF820` / `$FFF824` | W / 16 B each | CollisionCount / CollisionList | Per-frame bounding boxes (owner, x0, y0, x1, y1, z0, z1) | confirmed | code, run |
 | `$FFFB44` | L | CollisionHit | Entry found by `CollisionQuery` | confirmed | code |
+| `$FFFB48` | buffer | MessageBuffer | INCOMING MESSAGE ... text built by `StartIncomingMessage` | likely | code |
 | `$FFFFFE` | W | WarmBootMarker | `$8442` after the first boot (skips the license screen) | confirmed | code |
 
 ### Mech struct (`$FFD264` player, `$FFD4DA` second mech; `$276` bytes)
@@ -182,12 +199,65 @@ tables below.
 | `+$234` | W | Dead / inactive | confirmed | code |
 | `+$272` | L | Current checkpoint (second mech) | likely | code |
 
-### Enemy struct (`$FFD9D0` + n x `$140`, 20 slots)
+### Enemy struct (`$FFD9D0` + n x `$140`, 20 slots; also the 2 slots at `$FFD750`)
 
-`+$34`/`+$38` X/Y, `+$58` behaviour index into Table D, `+$5A` facing, `+$5E` inactive/hidden,
-`+$92`/`+$94` hit points / max, `+$9A` kind (`$63` = Star Captain), `+$A2` animation long (0 = free slot;
-`$403A8` = aerofighter), `+$BA`/`+$BE` AI callbacks, `+$C2` init list. Filled by `EnemyInit` from the
-init lists. (likely; code, run)
+Filled by `EnemyInit` from the init lists ((offset, value) pairs; offsets from `$A2` store longs).
+
+| Offset | Size | Meaning | Conf. | How found |
+|---|---|---|---|---|
+| `+$34` / `+$38` | W | World X / Y | confirmed | code, run |
+| `+$3C` / `+$3E` | W | Height above ground / vertical speed (jumping mines, rising gun) | likely | code |
+| `+$40` / `+$44` | L | Drift velocity (Table D 5) | likely | code |
+| `+$4C` / `+$4E` | W | Half width / depth of the collision box | likely | code |
+| `+$54` / `+$56` | W | Hit-flash frames / saved palette word | likely | code |
+| `+$58` | W | Behaviour, index into Table D | confirmed | code, run |
+| `+$5A` | W | Facing (16-way, or 8-way when `+$5C` = 3); negative in a list = random | confirmed | code, run |
+| `+$5E` | W | Hidden / emerging frames (no map collision) | likely | code |
+| `+$60` / `+$62` | W | Item dropped when destroyed / drop on every n-th kill | likely | code |
+| `+$64` / `+$66` | W | Animation frame / frame count; behaviour state for Table D 1-6 | likely | code |
+| `+$68` / `+$6A` | W | Frame timer / period | likely | code |
+| `+$6C` / `+$6E` / `+$74` | W | Timer / period of callback `+$BA`; faster period in mission index 1 after the radar site | likely | code |
+| `+$76` / `+$78` / `+$7A` | W | Same for callback `+$BE` | likely | code |
+| `+$7C` / `+$7E` | W | Weapon index (range `$8F36E`, speed `$8F35A`, sound `$8F3AA`) / gun height | likely | code |
+| `+$88` | W | Mode flag (fleeing for `EnemyKeepDistance`, seen-on-screen for the flyover) | likely | code |
+| `+$8E` | W | Wake radius squared for dormant mines (`$1FA4` = 90 px) | likely | code |
+| `+$90` | W | Contact damage to a mech | likely | code |
+| `+$92` / `+$94` | W | Hit points / maximum | confirmed | code, run |
+| `+$96` | W | Explosion size | likely | code |
+| `+$98` | W | Never made dormant (spawned at once, kept off screen) | likely | code |
+| `+$9A` | W | Kind: 0-3 ground units, 4 mines, 5 aircraft, `$63` Star Captain, `$64` Thunder mine, -1 flyover | likely | code, run |
+| `+$9E` | L | Collision-list entry | likely | code |
+| `+$A2` / `+$A6` | L | Animation table normal / zoomed out (`+$A2` = 0: free slot) | confirmed | code, run |
+| `+$AA` / `+$AE` | L | Per-frame X / Y step tables (walking units) | likely | code |
+| `+$B2` | L | Muzzle offsets by facing | likely | code |
+| `+$BA` / `+$BE` | L | AI callbacks | confirmed | code |
+| `+$C2` | L | Init list (also stored in the dormant list) | confirmed | code |
+| `+$C6` | L | Frame of the last turn (turns at most every 20 frames) | likely | code |
+| `+$11A-$13E` | | Shot set-up scratch (`EnemyAimSetup`) | likely | code |
+
+### Enemy types (spawn tables)
+
+`$FF40E6` (T0) and `$FF40EA` (T1) point at lists of init lists. T1 is the same in every mission; T0 differs a little
+per mission (`m` = mission index). Identified from the init lists, the code and screenshots of runs (anim at the
+enemy's on-screen position).
+
+| Entry | Anim | Kind, HP | Behaviour / callbacks | What it is |
+|---|---|---|---|---|
+| T0+0 | `$3FF48` | 3, 4 | draw; `EnemyKeepDistance` | foot soldiers (likely) |
+| T0+4 | `$40038` | 0, 40 | draw; `EnemyKeepDistance` | small walking battle-armour figure (seen) |
+| T0+8 | `$40348` | 1, 60 | draw, 16-way; turn to player | small flat vehicle (seen) |
+| T0+$C | `$40418` | 2, 100 | draw; turn to player | tank (seen) |
+| T0+$10 | `$40228` | 3, 8 | Table D 5; `EnemyCircleNearPlayer` | fast vehicle |
+| T0+$14 | `$402C8` | 0, 100 | draw, 16-way, fixed | dome gun turret (seen) |
+| T0+$18 / +$1C / +$20 | `$403A8` / `$40488` | 5, 30-40 | draw | aircraft (`$403A8` is also the mission 1 aerofighter); m0 +$20 is a wall gun (`EnemyWallGunFire`) |
+| T1+0 | `$3FDF0` | 3, 200 | Table D 1; `EnemyAimAndFire` | gun that rises out of the ground and hovers (missions 4, 5) |
+| T1+4 | `$3FE80` | 4, 1 | Table D 2 | proximity mine (wakes within 90 px) |
+| T1+8 | `$403A8` | 2, 30 | draw | aerofighter (wing of five, unused by the map lists) |
+| T1+$C | `$3FE80` | 4, 1 | Table D 3; `EnemyCbFacePlayer` | jumping mine |
+| T1+$10 | `$3FEC0` | 4, 40 | Table D 4 | booby trap left by a mission item |
+| T1+$14 | `$3FE80` | `$64`, 1000 | Table D 6 | the player's Thunder mine |
+| T1+$18 | `$40328` | -1, 20000 | `EnemyFlyoverStrafe` | strafing flyover (mission index 1) |
+| T1+$1C | `$3FEC8` | `$63`, 400 | `StarCaptainRescueCheck` | the Star Captain |
 
 ## Routine map
 
@@ -218,7 +288,7 @@ Names are those in `annotations.csv`; only the main entries are listed here.
   `MechBumpDamage` `$01EBE2`, `MechCheckDestroyed` `$01EC8C`.
 - **Enemies and objects:** `EnemyUpdateAll` `$01EFCA` (Table D), `EnemyThinkAll` `$01ECE0`,
   `EnemyMechThink` `$009376`, `EnemyMechAI` `$00CD0A`, `EnemySpawner` `$009908`, `SpawnEnemyFromList`
-  `$009EBA`, `EnemyInit` `$00CE5A`, `EnemyApplyInitList` `$00CEA0`, `EnemyRemove` `$009F3A`,
+  `$009EBA`, `EnemyInit` `$00CE5A`, `EnemyApplyInitList` `$00CEA0`, `EnemyMakeDormant` `$009F3A`,
   `SpawnAerotechs` `$00967E`, `RivalMechCheckpoint` `$009584`; objects `AllocObjectSlot` `$005F3A`,
   `UpdateObjects` `$006800` (Table B), `SpawnExplosion` `$006000`, `SpawnSmoke` `$006114`,
   `SpawnPickup` `$00631C`; collision `BuildCollisionList` `$01FCC4`, `CollisionQuery` `$01FC5C`,
@@ -242,6 +312,25 @@ Names are those in `annotations.csv`; only the main entries are listed here.
   `$002238`, `QueueVRAMDMA` `$005776`, `ResetVideoAndSound` `$002478`, `DecompressELMR` `$00929C`,
   `LoadTilesDMA` `$01605E`, `PrintString` `$013EA4`, fades `FadeOut` `$01622C`, `WaitFade` `$01637E`,
   `PaletteFadeStep` `$016292`.
+- **Frame passes and sprites:** `PlayerPass` `$00FFE4` (frame A), `SecondMechPass` `$00FEB2` (frame B),
+  `SpriteRecordsToScreen` `$01C05C`, `ExpandSpriteRecords` `$010128`, `ShiftOtherPassSprites` `$0102B2`,
+  `MergeSpriteLists` `$0102F0`, `QuickSortSprites` `$0050D0`; menu screens use `SpriteListBegin`/`Add`/`End`
+  (`$01BB66`, `$01BBE4`, `$01BCD0`) and the text helpers `PrintAt8000`/`PrintAtE000`, `PutChar8000`/`PutCharE000`.
+- **Enemy life cycle:** spawn points (`AddSpawnPoint` `$009E3A`, `EnemySpawner`), dormant list
+  (`EnemyMakeDormant` `$009F3A`, `ParkOffscreenEnemies` `$010390`, `WakeDormantEnemies` `$005D9E`), turning
+  (`EnemyTurnToward` `$00CB2A`, `EnemyTurnAway` `$00CBC6`), firing (`EnemyFireAtPlayer` `$01F818`,
+  `EnemyAimSetup`, `EnemySpawnShot` `$01F932`), damage (`EnemyTakeDamage` `$00D99A`, `EnemyDestroyed`
+  `$00D9D0`, `EnemyDropItem` `$00DA30`), contact (`EnemyContactHit` `$00CF7E`, `MechRamEnemy` `$00D02C`).
+- **Explosions and the map:** `AreaDamage` `$00D11C` (radius, damage, hurts the player only when d4 != 0),
+  `MapCellTakeDamage` `$00A938` (then Table E), `RegisterMapTarget` `$00A660`, `RemoveDestroyedTarget`
+  `$00C4E4`, `MapTerrainDamageAt` `$00AA3C` (exploding tiles, the Avon stone wall `WallSectionHit`),
+  `ApplyMapPatch` `$00AC88`, `MapLineOfSight` `$00EA1A`, map scans for `MapBoxBlocked` (`$004A28`-`$004C82`).
+- **Objectives and messages:** `ShowObjectiveDone` `$00C294`, `NextObjectiveText` `$00C29C`,
+  `StartIncomingMessage` `$00BA32`, mission items (`ItemDispersalDevice`..`ItemGeneticMaterial`),
+  `SummonThunderbolt` `$00B986`, mission specials `Mission0Mortars` `$00A562`, `Mission1Flyovers` `$009754`,
+  `UpdatePyramidGuns` `$00A30E`, `PowerPyramidSparks` `$00B692`.
+- **Computer mech:** `MechMoveAIBody` `$00D698`, `RivalMechSteer` `$00E05E` and helpers, `MechAnimateLegs`
+  `$00E2EA` (walk cycle for every mech), `MechFootstepSound` `$00E67C`.
 - **Math:** `Random` `$00F02A`, `SeedRandom` `$00F05E`, `Atan2` `$01E066`, `SinLookup` `$00F0E6`,
   `RotateVector` `$00F078`, `Sqrt32` `$0047B2`.
 
@@ -251,13 +340,35 @@ Also in `game/btech_tables.toml` (the recompiler seeds).
 
 | Table | Where | Index | Entries |
 |---|---|---|---|
-| A | `$00A10A-$00A289`, dispatch `$009CBA` | self-relative words | 46 map-object script handlers (`$009CD2`..`$00A65E`) |
+| A | `$00A10A-$00A289`, dispatch `$009CBA` | map object code (> `$10`) | 46 map-object handlers run once at mission load (`LoadMapObjectList`); table below |
 | B | `$006846`, dispatch `$006820` | object `+$1A` | 4 `ObjAnimateOnce` `$006D5A`, 8 `ObjPickupBounce` `$006882`, `$14` `ObjFallingDebris` `$006DFE`, `$18` `ObjMissionItem` `$0069BE`, `$1C` `ObjDropshipController` `$00650E`, `$20-$34` dropship parts `$006646-$0066F2`, `$38` `ObjLoopAnimation` `$006D8A` |
-| C | `$0035CA`, dispatch `$0035A4` | effect `+$34` | 4 `EffBullet`, 8 `$0041D2`, `$C` `EffEnemyShot`, `$10` `EffInferno`, `$14` `EffHomingMissile`, `$18` `EffGaussShot`, `$1C` `$003EF8`, `$20` no-op (special-cased) |
-| D | `$01F03A`, dispatch `$01F01C` | enemy `+$58` | 0 `$01F752`, 1 `$01F0CE`, 2 `$01F420`, 3 `$01F21C`, 4 `$01F056`, 5 `$01F5F0`, 6 `$01F36A` (enemy behaviours, not yet named) |
+| C | `$0035CA`, dispatch `$0035A4` | effect `+$34` | 4 `EffBullet`, 8 `EffArtilleryShell`, `$C` `EffEnemyShot`, `$10` `EffInferno`, `$14` `EffHomingMissile`, `$18` `EffGaussShot`, `$1C` `EffShellBurst` (a landed `$18` shell), `$20` `EffSpark` (run from `BuildEffectSprites`, not the table) |
+| D | `$01F03A`, dispatch `$01F01C` | enemy `+$58` | 0 `EnemyBhvDraw`, 1 `EnemyBhvRiseAndHover`, 2 `EnemyBhvProximityMine`, 3 `EnemyBhvJumpingMine`, 4 `EnemyBhvBoobyTrap`, 5 `EnemyBhvFastVehicle`, 6 `EnemyBhvThunderMine` |
+| E | `$00AA28` (5 pointers by `$FFCB36`), dispatch `$00A9FE` in `MapCellTakeDamage` | target event `$10-$1F` | per-mission objective handlers when a map target is destroyed: `PyramidDestroyed0-3` (`$18-$1B`), `AssemblyPlantDestroyed` (`$10`/`$1C`), `TargetEv11Destroyed`..`TargetEv16Destroyed` (shared by several missions), `DropShipPlantDestroyed`, `RidderkerkRadarDestroyed`, `ResearchCentreDestroyed`, `MainBaseDestroyed`, `RadarJammerDestroyed`, and no-ops. Seeded in `btech_tables.toml` since round 15. |
+| Mission items | `$006982`, dispatch `$006976` | item `+$3C` | `ItemDispersalDevice`, `ItemNitrousCanister`, `ItemDetonator`, `ItemNone`, `ItemGeneticMaterial` |
+| Status colours | `$012D62`, dispatch `$012D5A` | `$FFCB36` | `StatusObjColoursM0`, `M1`, `M2`, `M3`, `M4` |
 | Missions | `$0093D8`, call `$0093AE` | `$FFCB36` | `Mission0Update`..`Mission4Update` |
 | Records | `$006F6A` / `$006F7E` | `$FFCB36` | mission records; callbacks `+$42` (start), `+$46` (per frame), `+$4A` (end) |
-| Enemy callbacks | enemy `+$BA` / `+$BE` | from init lists | `$00338C`, `$0033A6`, `$0033D2`, `$0033FC`, `$00C91C`, `$00C970`, `$00C9BA`, `$00CA60`, `$00CACA` |
+| Enemy callbacks | enemy `+$BA` / `+$BE` | from init lists | `EnemyAimAndFire` `$00338C`, `EnemyWallGunFire` `$0033A6`, `EnemyCbFacePlayer` `$0033D2`, `EnemyCircleNearPlayer` `$0033FC`, `EnemyNoCallback` `$003420`, `EnemyFireWhenInRange` `$00C91C`, `EnemyTurnToPlayerCb` `$00C970`, `EnemyFlyoverStrafe` `$00C9BA`, `EnemyKeepDistance` `$00CA60`, `StarCaptainRescueCheck` `$00CACA` |
+
+Table A by object code (the map list of each mission record `+$18`: 5-byte entries code, param, param, x/32, y/32).
+
+| Codes | Handler | What it places |
+|---|---|---|
+| `$11` / `$12` / `$13` | `MapObjTurret` / `MapObjHoverVehicle` / `MapObjSpawnT0_20` | an enemy at once (or dormant until on screen) |
+| `$21-$30`, `$61-$64` | `AddCodedSpawnPoint`, `MapObjSpawnPointM4` | bay-door spawn point (enemy from `$FF40EE`/`$FF40F2`) |
+| `$31` / `$32` / `$34` | `MapObjRiseGun` / `MapObjProximityMine` / `MapObjJumpingMine` | T1 enemies |
+| `$33` `$35-$39` | `MapObjTankSpawnPoint`, `MapObjSpawnPoint1C`, `MapObjAircraftSpawnPoint`, `MapObjInfantrySpawnPoint`, `MapObjFastVehicleSpawnPoint`, `MapObjElementalSpawnPoint` | spawn point (`AddSpawnPoint`); `EnemySpawner` releases units within 600 px |
+| `$45` / `$46` | `MapObjAerofighterWing` | five aerofighters (unused) |
+| `$53-$56` | `MapObjPyramidGun0-3` | mission index 1 guns fed by the pyramids |
+| `$A1-$A8`, `$AE-$B0`, `$BB` | `MapObjTargetEv10`..`Ev1F` | objective target with event `$10-$1F` (`RegisterMapTarget`) |
+| `$A9-$AC` | `MapObjPyramid0-3` | the four power pyramids (events `$18-$1B`) |
+| `$AD` | `MapObjMortarPit` | mission index 0 mortar |
+| `$B1` | `MapObjBuilding` | plain destructible target |
+| `$B2` / `$B3` / `$B4` / `$B5` / `$B6` | `MapObjPlayerStart` / `MapObjCheckpoint` / `MapObjRivalRespawn` / `MapObjMarkerB5` / `MapObjPickup` | positions and pickups |
+| `$14-$20`, `$3A-$52`, rest | `$009B26` (rts), `MapObjNopB7-B9` | nothing |
+
+Table E handlers seen in the ROM (mission index 0): event `$10` assembly plant (end code 4 when too early, success when all parts are down), `$11` launch sites (stops the timer), `$12` material gathering sites; index 1: `$11` radar site, `$12` mech bays, `$13` aerotech hangars, `$14` DCMS compound, `$18-$1B` pyramids; index 2: `$14` drop ship plant (success); index 3: `$14` main base, `$15` research centre, `$16` radar sites; index 4: `$16` radar jammers.
 
 ## How to extend
 
@@ -295,6 +406,17 @@ How the labels are used:
 - For named crash reports, copy `game/annotations.csv` next to your ROM as
   `annotations_from_disasm.csv`; the game loads it from there at start-up.
 
-Open questions: the Table A map-object handlers and Table D enemy behaviours are not yet named; what
-`$FFF3EC` (handlers run twice) is for; the leg animation routine `$00E2EA`; end code 4 (handled, never
-set).
+Answered in the second pass: Table A, C, D and the enemy callbacks are named (tables above); `$FFF3EC` is a
+catch-up switch that nothing sets; `$00E2EA` is the walk cycle; end code 4 is the mission index 0 failure for
+destroying the assembly plant too early (set by a Table E handler).
+
+Recompilation gap found and fixed: the Table E handlers (`$00AA28`) were not decoded. Destroying radar dish
+48 in mission index 1 (target HP set to 1 by `WRITE_RAM16 FF4C30 1`, counter `$FF40F6` = 1) ran `$00B842`
+in the interpreter floor (19033 interpreted instructions), although the game went on correctly (RADAR SITE
+DESTROYED, `$FF4EC0` set). The 19 handlers and `$009D40` are now seeds in `btech_tables.toml`; the same run is
+fully native and sets the same flag. A check of every other indirect `jsr`/`jmp` site in the code found no
+further undecoded targets (`$00D684`, which calls through `+$26E`, is never called).
+
+Open questions: about 150 small functions are still unnamed (mostly menu-screen, intro and armory helpers);
+the exact sprites of the aircraft entries (`$403A8`, `$40488`) and of `$3FDF0`; what sets `$FF057D` (mission
+index 0 record callback); what `$009D40` does.

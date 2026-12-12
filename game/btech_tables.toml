@@ -44,4 +44,15 @@ extra = [
     # Callbacks at +$42 (jsr at $00F910), +$46 ($009398) and +$4A ($00FC56).
     # $008E96 is a bare rts.
     0x008E12, 0x008E30, 0x008E96,
+    # Table E: objective-building handlers. $00AA28 holds 5 table pointers (indexed by
+    # mission $FFFFCB36); each table at $B4E4/$B524/$B564/$B5A4/$B5E4 has 16 handler
+    # longs indexed by the building's event code - $10. Dispatch at $00A9F0:
+    # lea $AA28,a4; movea.l (a4,d3.w),a4; movea.l (a4,d2.w),a4; jsr (a4).
+    # Runs when an objective building is destroyed. $009B26 (already a seed) is a no-op.
+    0x00B624, 0x00B630, 0x00B63C, 0x00B648, 0x00B7F2, 0x00B7F4, 0x00B842,
+    0x00B8A8, 0x00B8DA, 0x00B8DC, 0x00C31E, 0x00C372, 0x00C39A, 0x00C3B6,
+    0x00C430, 0x00C44A, 0x00C458, 0x00C47A, 0x00C496,
+    # $009D40: called (bsr) from handler $00C44A; listed so it stays a function
+    # start even if that handler changes.
+    0x009D40,
 ]

@@ -224,6 +224,19 @@ A review of every title-added file found these, all fixed:
 - **Missions mapped to planets:** Alshain (grassland), Rasalhague (desert, timer), Ridderkerk (arctic, ice), Avon (jungle, bomb), then a swamp mission. The table is in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md). The "Starting mission" cheat now shows these names (`--cheats.start_mission=2` still works).
 - The two-player mode is co-op in one mech: one player drives and the other aims.
 
+## Round 15 — second disassembly pass; one more recompilation gap fixed (2026-12-12)
+
+- **Disassembly:** [game/annotations.csv](game/annotations.csv) now names 482 routines (98 confirmed, 338 likely, 46 guesses), up from 224. Of the 608 recompiled functions, 146 small menu, intro and armory helpers are still unnamed.
+  - Named in this pass:
+    - every handler in the map-object table and the effect table;
+    - the seven enemy behaviours (proximity, jumping, thunder and booby-trap mines, fast vehicles and others) and the enemy callbacks;
+    - the objective-building handlers.
+  - Open questions answered: `$FFF3EC` is a switch nothing sets, `$00E2EA` is the walk cycle, and end code 4 means the Rasalhague assembly plant was destroyed too early.
+- **Gap fixed: objective buildings.** When an objective building (radar site, hangar, pyramid and so on) is destroyed, the game calls a per-mission handler through a pointer table at `$00AA28`. None of those 19 handlers had been recompiled, so they ran in the interpreter. The game still played correctly, which is why nothing looked wrong. The coverage sweep missed this because it ends missions by writing RAM.
+  - The handlers are now seeds in `game/btech_tables.toml`.
+  - Destroying radar dish 48 in the first mission is now fully native, with the same result as before.
+  - Every other indirect jump in the code was checked, and no other target is missing.
+
 ## Next
 
 1. Windows build and play-test by hand. Check the music and sound effects, controls and difficulty against a trusted emulator. `tools/coverage_sweep.py` also runs on Windows (it opens windows there).

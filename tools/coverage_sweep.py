@@ -9,6 +9,7 @@ Runs these input scripts at turbo speed, each from its own copy of the game fold
             destroyed, timer, bomb)
   dual      a two-player game, won
   password  enter STJNNN on the password screen and start mission 2
+  target    destroy radar dish 48 in mission 1 (objective-building handlers, Table E)
 
 A run passes when the log reports 0 interpreted 68000 and Z80 instructions and 0 floor runs.
 Screenshots go to the output folder (default: ./coverage-out) for a look by eye.
@@ -84,6 +85,14 @@ def scripts(out):
         s += press("A", 4) + "WAIT 30\n"
     s += f"WAIT 20\nSCREENSHOT {os.path.join(out, 'password_entered.png')}\n" + press("A", 4)
     sc["password"] = s + shots(out, "password", 10) + "EXIT\n"
+    # Objective building: leave radar dish 48 one hit from destroyed, with the radar
+    # counter at 1, put the mech below it and fire. Its handler sets objective flag $FF4EC0.
+    s = to_mission() + "WAIT 200\nWRITE_RAM16 FFCAC4 1\nWRITE_RAM16 FF40F6 1\n"
+    for y in ("610", "5F0"):
+        s += f"WRITE_RAM16 FF4C30 1\nWRITE_RAM16 FFD368 BF0\nWRITE_RAM16 FFD36C {y}\nWAIT 150\n"
+        s += "HOLD DOWN\nWAIT 20\nRELEASE DOWN\nHOLD A\nWAIT 300\nRELEASE A\nWAIT 30\n"
+    s += f"SCREENSHOT {os.path.join(out, 'target.png')}\nASSERT_RAM8 FF4EC0 FF\n"
+    sc["target"] = s + "EXIT\n"
     return sc
 
 
