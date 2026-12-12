@@ -76,7 +76,7 @@ It uses Android Studio's SDK (`%LOCALAPPDATA%\Android\Sdk`) and Java (`C:\Progra
 python3 tools/android_build.py --rom <rom> --build-dir ../build/btech-android --android-sdk "$ANDROID_HOME"
 ```
 
-The app's settings are in [android/game.gradle](android/game.gradle). The APK has no ROM in it: on first start the player picks their own BattleTech cartridge image, which is checked against the CRC above. There is no Add to Steam row and online play is off on Android.
+The app's settings are in [android/game.gradle](android/game.gradle). The APK has no ROM in it: on first start the player picks their own BattleTech cartridge image (the same USA cartridge as on PC). There is no Add to Steam row and online play is off on Android.
 
 Generated C goes in the build directory and is never committed. The ROM is read, never copied into the tree.
 
