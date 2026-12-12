@@ -39,7 +39,9 @@ $stage = Join-Path $BuildDir 'release-stage'
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item -LiteralPath $exe -Destination $stage
-Get-ChildItem -LiteralPath $bin -Filter '*.dll' -File | Copy-Item -Destination $stage
+# Windows' own DLLs (urlmon and what it loads) can end up in bin; never ship those.
+Get-ChildItem -LiteralPath $bin -Filter '*.dll' -File |
+    Where-Object { -not (Test-SystemDll -Name $_.Name) } | Copy-Item -Destination $stage
 foreach ($dir in 'assets', 'docs', 'tools') {
     $src = Join-Path $bin $dir
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $stage -Recurse }
@@ -81,16 +83,23 @@ $msysRoot = Split-Path (Split-Path $MinGW -Parent) -Parent
 $pacman = Join-Path $msysRoot 'usr\bin\pacman.exe'
 # Windows PowerShell 5.1 turns a native command's stderr into an error under
 # 'Stop', so "No package owns ..." would end the script instead of counting as missing.
-function Invoke-Pacman { $ErrorActionPreference = 'Continue'; & $pacman @args 2>$null }
+function Invoke-Pacman([string[]]$PacmanArgs) {
+    $ErrorActionPreference = 'Continue'
+    $lines = @(& $pacman @PacmanArgs 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE) { Write-Host "  pacman $($PacmanArgs -join ' '): $($lines -join ' ')"; return @() }
+    return $lines
+}
+# pacman knows files by their MSYS2 path, e.g. /mingw64/bin/SDL2.dll.
+$mingwPosix = ($MinGW.Substring($msysRoot.Length) -replace '\\', '/').TrimEnd('/')
 $missing = @()
 foreach ($dll in Get-ChildItem -LiteralPath $stage -Filter '*.dll' -File) {
     $source = Join-Path $MinGW $dll.Name
     $pkg = $null
     if ((Test-Path -LiteralPath $source) -and (Test-Path -LiteralPath $pacman)) {
-        $pkg = (Invoke-Pacman -Qqo $source | Select-Object -First 1)
+        $pkg = (Invoke-Pacman @('-Qqo', "$mingwPosix/$($dll.Name)") | Select-Object -First 1)
     }
     if (-not $pkg) { $missing += $dll.Name; continue }
-    $files = @(Invoke-Pacman -Qql $pkg | Where-Object { $_ -match '/share/licenses/.+[^/]$' })
+    $files = @(Invoke-Pacman @('-Qql', $pkg) | Where-Object { $_ -match '/share/licenses/.+[^/]$' })
     if (-not $files.Count) { $missing += "$($dll.Name) ($pkg)"; continue }
     $dest = Join-Path $lic "libraries\$pkg"
     New-Item -ItemType Directory -Force $dest | Out-Null
