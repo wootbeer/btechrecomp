@@ -53,8 +53,14 @@ def main():
     sys.path.insert(0, str(ENGINE / 'tools'))
     from build_android import build_android
     build_android(args, TITLE, build, cache, [rom])
-    for apk in sorted((build / 'gradle').rglob('*.apk')):
-        print('APK:', apk)
+    # Gradle names it after the engine's project; copy it to a proper name.
+    apks = sorted((build / 'gradle').rglob('*.apk'), key=lambda p: p.stat().st_mtime)
+    if not apks:
+        sys.exit('The build finished but no APK was found.')
+    arch = {'arm64-v8a': 'arm64', 'armeabi-v7a': 'arm32', 'x86_64': 'x86_64'}[args.android_abi]
+    out = build / f'BattleTechRecomp-android-{arch}.apk'
+    shutil.copyfile(apks[-1], out)
+    print('APK:', out)
 
 
 if __name__ == '__main__':

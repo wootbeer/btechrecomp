@@ -85,7 +85,7 @@ foreach ($tool in 'cmake', 'ninja', 'gcc', 'g++', 'python') {
     --android-sdk $Sdk --android-abi $Abi --profile $Profile --jobs $Jobs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$apk = Get-ChildItem -Recurse -Filter *.apk (Join-Path $BuildDir 'gradle') | Sort-Object LastWriteTime | Select-Object -Last 1
+$apk = Get-ChildItem -Filter 'BattleTechRecomp-android-*.apk' $BuildDir | Sort-Object LastWriteTime | Select-Object -Last 1
 if (-not $apk) { Write-Error 'The build finished but no APK was found.' }
 Write-Host "Built $($apk.FullName)"
 if ($Install) {

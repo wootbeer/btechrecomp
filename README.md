@@ -24,7 +24,7 @@ This is a fan project. No game data is included: you need your own copy of the c
 
 **Linux and Steam Deck:** unpack `BattleTechRecomp-linux-x86_64.tar.gz` and run `run.sh`. On a Steam Deck, do this in Desktop Mode, then use **System > Add to Steam** in the game's menu so it shows up in Game Mode.
 
-**Android:** install the APK, open it, tap **Import game ROM** and pick your ROM, then **Play**.
+**Android:** install `BattleTechRecomp-android-arm64.apk`, open it, tap **Import game ROM** and pick your ROM, then **Play**.
 
 On PC the launcher asks for your ROM the first time. Then press **Play**. In the game, press **Esc** (or **Back + Start** on a controller, or **Back** on Android) for the menu.
 
@@ -69,7 +69,7 @@ python3 segagenesisrecomp/tools/build_title.py --title . --rom /path/to/battlete
 .\build_android.ps1 -Rom C:\path\to\battletech.md -Install
 ```
 
-`-Install` puts it on a phone connected by USB. On other systems use `python3 tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk "$ANDROID_HOME"` with Java 17 to 23.
+It writes `BattleTechRecomp-android-arm64.apk` in the build folder. `-Install` puts it on a phone connected by USB. On other systems use `python3 tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk "$ANDROID_HOME"` with Java 17 to 23.
 
 **Before a release:** `python3 tools/coverage_sweep.py <bin folder> <rom>` plays every mission and ending and checks that all of it runs as recompiled code.
 
