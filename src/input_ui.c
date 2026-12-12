@@ -114,7 +114,12 @@ static void build_items(void)
     s_items[IN_INTEGER_SCALE] = (RecompRuntimeUiItem){"graphics.integer_scale", "Video", "Integer scaling",
         "Scale the picture by whole numbers only, for even pixels.", RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL};
     s_items[IN_SKIP_LAUNCHER] = (RecompRuntimeUiItem){"launcher.skip", "Video", "Skip the launcher",
-        "Start the game directly next time. To get the launcher back, start the game with --launcher or turn this off again.", RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL};
+#ifdef __ANDROID__
+        "Play starts the game directly. To get the launcher back, tap Open launcher on the app's start screen, or turn this off again.",
+#else
+        "Start the game directly next time. To get the launcher back, start the game with --launcher or turn this off again.",
+#endif
+        RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL};
     refresh_labels();
 }
 

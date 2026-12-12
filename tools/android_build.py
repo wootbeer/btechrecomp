@@ -10,6 +10,8 @@ Windows; it also works on Linux and macOS.
 import argparse
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 
 TITLE = Path(__file__).resolve().parent.parent
@@ -45,6 +47,12 @@ def main():
     args.prefix = ['btech']
     args.execution = 'hle'
     args.android_mode = 'sonic3k'  # unused by single-cartridge titles
+    # Gradle compiles the engine's Android Java before CMake configures (which is
+    # where lib-patches/ are normally applied), so apply them first.
+    cmake = shutil.which('cmake')
+    if not cmake:
+        sys.exit('CMake is required')
+    subprocess.run([cmake, '-P', str(TITLE / 'cmake/ApplyLibPatchesScript.cmake')], check=True)
     sys.path.insert(0, str(ENGINE / 'tools'))
     from build_android import build_android
     build_android(args, TITLE, build, cache, [rom])

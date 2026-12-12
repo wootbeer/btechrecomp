@@ -59,7 +59,15 @@ static int s_value[CT_COUNT] = {[CT_STICK] = 1, [CT_MOUSE_KEYS] = 0};
 /* ------------------------------------------------------------------ */
 /* Menu rows and controls.ini                                           */
 
-size_t controls_ui_items(const RecompRuntimeUiItem **items) { *items = s_items; return CT_COUNT; }
+size_t controls_ui_items(const RecompRuntimeUiItem **items)
+{
+    *items = s_items;
+#ifdef __ANDROID__
+    return CT_MOUSE_KEYS;   /* no mouse and WASD row: touches arrive as mouse clicks there */
+#else
+    return CT_COUNT;
+#endif
+}
 
 static int find_key(const char *key)
 {
@@ -195,6 +203,9 @@ uint16_t title_input_filter(int player, uint16_t mask)
         s_aim_frame = g_frame_count;
         s_mouse_live = 0;
     }
+#ifdef __ANDROID__
+    s_value[CT_MOUSE_KEYS] = 0;   /* SDL turns touches into mouse clicks; the touch pad is the touch input */
+#endif
     if (s_value[CT_MOUSE_KEYS]) {
         /* WASD only when player 1 uses the keyboard, and only keys no button
          * is bound to (6-button defaults put X/Y/Z on A/S/D). */

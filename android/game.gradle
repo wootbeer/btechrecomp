@@ -24,8 +24,9 @@ project.ext.genesisGame = [
     // The runner remembers the ROM in rom-<GameSpec.short_name>.cfg.
     romConfig       : 'rom-BTECH.cfg',
     boxart          : 'boxart.png',
-    icon            : '@drawable/campaign_app_icon',   // made from boxart.png
-    resourceRoot    : null,
+    // android/res/drawable-nodpi/btech_app_icon.png, drawn by tools/make_icon.py.
+    icon            : '@drawable/btech_app_icon',
+    resourceRoot    : new File(titleRoot, 'android/res').absolutePath,
     sourceRepository: 'https://github.com/wootbeer/btechrecomp',
     // BattleTech imports no donor media. tools/btech_no_import.py only answers
     // the Mods import worker; an empty importFiles list would copy all of tools/.

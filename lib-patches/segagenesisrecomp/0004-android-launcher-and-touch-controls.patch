@@ -1,0 +1,170 @@
+diff --git a/platform/android/java/org/genesisrecompiled/GameActivity.java b/platform/android/java/org/genesisrecompiled/GameActivity.java
+index 93a8989..d2a5b60 100644
+--- a/platform/android/java/org/genesisrecompiled/GameActivity.java
++++ b/platform/android/java/org/genesisrecompiled/GameActivity.java
+@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicReference;
+ import android.os.Build;
+ import android.system.Os;
+ import android.view.Gravity;
++import android.view.InputDevice;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.View;
+@@ -31,6 +32,7 @@ import org.libsdl.app.SDLActivity;
+ public final class GameActivity extends SDLActivity {
+     private final HashSet<Integer> held=new HashSet<>();
+     private FrameLayout touchOverlay;
++    private FrameLayout touchPad;
+     private volatile boolean touchControlsAvailable;
+     private Runnable unregisterBack;
+     private static final int OPEN_DOCUMENT = 7319;
+@@ -255,6 +257,8 @@ public final class GameActivity extends SDLActivity {
+     @Override protected String[] getLibraries() { return new String[]{"c++_shared","SDL2",BuildConfig.NATIVE_LIBRARY}; }
+     @Override protected String[] getArguments() {
+         ArrayList<String> args=new ArrayList<>();
++        // Open launcher on the start screen: show it even if "skip the launcher" is on.
++        if(getIntent().getBooleanExtra("showLauncher",false))args.add("--launcher");
+         if(BuildConfig.DEBUG) {
+             String[] qa=getIntent().getStringArrayExtra("qaArgs");
+             if(qa!=null) {
+@@ -280,11 +284,11 @@ public final class GameActivity extends SDLActivity {
+         if(Build.VERSION.SDK_INT>=33)unregisterBack=BackApi33.register(this);
+         FrameLayout overlay=new FrameLayout(this);touchOverlay=overlay;
+         overlay.setVisibility(touchControlsAvailable?View.VISIBLE:View.GONE);
+-        FrameLayout pad=new FrameLayout(this);pad.setVisibility(View.GONE);
++        // Touch controls show themselves when the screen is touched and hide when
++        // a controller or keyboard is used; they start shown without a controller.
++        FrameLayout pad=new FrameLayout(this);touchPad=pad;
++        pad.setVisibility(controllerConnected()?View.GONE:View.VISIBLE);
+         overlay.addView(pad,new FrameLayout.LayoutParams(-1,-1));
+-        Button toggle=new Button(this);toggle.setText("Touch controls");toggle.setAlpha(.65f);
+-        overlay.addView(toggle,new FrameLayout.LayoutParams(-2,dp(44),Gravity.TOP|Gravity.RIGHT));
+-        toggle.setOnClickListener(v -> { release();pad.setVisibility(pad.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE); });
+         key(pad,"Up",KeyEvent.KEYCODE_DPAD_UP,Gravity.BOTTOM|Gravity.LEFT,60,110);
+         key(pad,"Down",KeyEvent.KEYCODE_DPAD_DOWN,Gravity.BOTTOM|Gravity.LEFT,60,0);
+         key(pad,"Left",KeyEvent.KEYCODE_DPAD_LEFT,Gravity.BOTTOM|Gravity.LEFT,0,55);
+@@ -293,10 +297,62 @@ public final class GameActivity extends SDLActivity {
+         key(pad,"B",KeyEvent.KEYCODE_X,Gravity.BOTTOM|Gravity.RIGHT,70,55);
+         key(pad,"C",KeyEvent.KEYCODE_C,Gravity.BOTTOM|Gravity.RIGHT,0,90);
+         key(pad,"Start",KeyEvent.KEYCODE_ENTER,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,0);
+-        key(pad,"Menu",KeyEvent.KEYCODE_ESCAPE,Gravity.TOP|Gravity.LEFT,0,0);
++        menuKey(pad);
+         addContentView(overlay,new FrameLayout.LayoutParams(-1,-1));
+     }
+     private int dp(int value) { return (int)(value*getResources().getDisplayMetrics().density+.5f); }
++    /* The Menu button opens the options menu the same way system Back does. */
++    private void menuKey(FrameLayout pad) {
++        Button button=new Button(this);button.setText("\u2630 Menu");button.setAlpha(.5f);button.setFocusable(false);
++        pad.addView(button,new FrameLayout.LayoutParams(dp(96),dp(44),Gravity.TOP|Gravity.LEFT));
++        button.setOnClickListener(v -> nativeBack());
++    }
++    private static boolean isController(InputDevice device) {
++        if(device==null || device.isVirtual())return false;
++        int sources=device.getSources();
++        return (sources&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD ||
++            (sources&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK ||
++            (device.getKeyboardType()==InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
++             (Build.VERSION.SDK_INT<29 || device.isExternal()));
++    }
++    private static boolean controllerConnected() {
++        for(int id:InputDevice.getDeviceIds()) {
++            InputDevice device=InputDevice.getDevice(id);
++            if(device!=null && !device.isVirtual()) {
++                int sources=device.getSources();
++                if((sources&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD ||
++                   (sources&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK)return true;
++            }
++        }
++        return false;
++    }
++    private void showPad(boolean show) {
++        FrameLayout pad=touchPad;
++        if(pad==null || (pad.getVisibility()==View.VISIBLE)==show)return;
++        if(!show)release();
++        pad.setVisibility(show?View.VISIBLE:View.GONE);
++    }
++    @Override public boolean dispatchTouchEvent(MotionEvent event) {
++        if(event.getActionMasked()==MotionEvent.ACTION_DOWN &&
++           event.getToolType(0)==MotionEvent.TOOL_TYPE_FINGER)showPad(true);
++        return super.dispatchTouchEvent(event);
++    }
++    @Override public boolean dispatchKeyEvent(KeyEvent event) {
++        int code=event.getKeyCode();
++        if(event.getAction()==KeyEvent.ACTION_DOWN && code!=KeyEvent.KEYCODE_BACK &&
++           code!=KeyEvent.KEYCODE_VOLUME_UP && code!=KeyEvent.KEYCODE_VOLUME_DOWN &&
++           code!=KeyEvent.KEYCODE_VOLUME_MUTE && isController(event.getDevice()))showPad(false);
++        return super.dispatchKeyEvent(event);
++    }
++    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
++        // Only a real push of a stick or d-pad hides them, not resting stick noise.
++        if((event.getSource()&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK &&
++           isController(event.getDevice()) &&
++           (Math.abs(event.getAxisValue(MotionEvent.AXIS_X))>.5f || Math.abs(event.getAxisValue(MotionEvent.AXIS_Y))>.5f ||
++            Math.abs(event.getAxisValue(MotionEvent.AXIS_HAT_X))>.5f || Math.abs(event.getAxisValue(MotionEvent.AXIS_HAT_Y))>.5f))
++            showPad(false);
++        return super.dispatchGenericMotionEvent(event);
++    }
+     private void key(FrameLayout pad,String text,int code,int gravity,int side,int bottom) {
+         Button button=new Button(this);button.setText(text);button.setAlpha(.5f);button.setFocusable(false);
+         FrameLayout.LayoutParams pos=new FrameLayout.LayoutParams(dp(64),dp(52),gravity);
+diff --git a/platform/android/java/org/genesisrecompiled/SetupActivity.java b/platform/android/java/org/genesisrecompiled/SetupActivity.java
+index 2476e7b..a79c8ce 100644
+--- a/platform/android/java/org/genesisrecompiled/SetupActivity.java
++++ b/platform/android/java/org/genesisrecompiled/SetupActivity.java
+@@ -15,7 +15,7 @@ import java.util.zip.CRC32;
+ /** Imports a supported, user-owned cartridge into private app storage. */
+ public final class SetupActivity extends Activity {
+     private TextView status;
+-    private Button play;
++    private Button play, openLauncher;
+     private String error="";
+     private File rom() { return new File(getFilesDir(),"game.bin"); }
+     @Override public void onCreate(Bundle saved) {
+@@ -25,16 +25,20 @@ public final class SetupActivity extends Activity {
+         TextView title=new TextView(this);title.setText(BuildConfig.GAME_TITLE);title.setTextSize(24);layout.addView(title);
+         TextView help=new TextView(this);
+         help.setText("Import your own supported cartridge once. No game ROM is included.\n"+
+-            "Use the launcher's Mods page for widescreen and game options. Touch controls and external controllers are supported.");
++            "Play starts the game (or the launcher, unless you chose to skip it). Open launcher always shows the launcher.\n"+
++            "In the game, press Back, or tap the screen and use the Menu button, for the options menu. "+
++            "Touch controls appear when you touch the screen and hide when you use a controller.");
+         layout.addView(help);
+         Button pick=new Button(this);pick.setText("Import game ROM");layout.addView(pick);
+         pick.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+             .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),1));
+         status=new TextView(this);layout.addView(status);
+-        play=new Button(this);play.setText("Open launcher");layout.addView(play);play.setOnClickListener(v -> launch());
++        play=new Button(this);play.setText("Play");layout.addView(play);play.setOnClickListener(v -> launch(false));
++        openLauncher=new Button(this);openLauncher.setText("Open launcher");layout.addView(openLauncher);
++        openLauncher.setOnClickListener(v -> launch(true));
+         setContentView(layout);refresh();
+         // The isolated debug package can be exercised without a document picker.
+-        if(saved==null && BuildConfig.DEBUG && getIntent().getBooleanExtra("qaLaunch",false) && validImport())launch();
++        if(saved==null && BuildConfig.DEBUG && getIntent().getBooleanExtra("qaLaunch",false) && validImport())launch(false);
+     }
+     private static byte[] read(InputStream input,int maximum) throws IOException {
+         try(InputStream in=input;ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+@@ -72,7 +76,7 @@ public final class SetupActivity extends Activity {
+     }
+     private void refresh() {
+         boolean ready=validImport();
+-        status.setText("ROM: "+(ready?"ready":"missing or unsupported")+"\n"+error);play.setEnabled(ready);
++        status.setText("ROM: "+(ready?"ready":"missing or unsupported")+"\n"+error);play.setEnabled(ready);openLauncher.setEnabled(ready);
+     }
+     private void copyAsset(String name,File destination) throws IOException {
+         String[] children=getAssets().list(name);
+@@ -81,12 +85,13 @@ public final class SetupActivity extends Activity {
+             for(String child:children)copyAsset(name+"/"+child,new File(destination,child));
+         } else write(destination,read(getAssets().open(name),32*1024*1024));
+     }
+-    private void launch() {
++    private void launch(boolean showLauncher) {
+         try {
+             if(!validImport())throw new IOException("Import a supported ROM first.");
+             copyAsset("payload",getFilesDir());
+             write(new File(getFilesDir(),BuildConfig.ROM_CONFIG),(rom().getAbsolutePath()+"\n").getBytes("UTF-8"));
+             Intent game=new Intent(this,GameActivity.class);
++            game.putExtra("showLauncher",showLauncher);
+             if(BuildConfig.DEBUG && getIntent().getBooleanExtra("qaLaunch",false)) {
+                 game.putExtra("qaArgs",getIntent().getStringArrayExtra("qaArgs"));
+                 game.putExtra("qaMute",getIntent().getBooleanExtra("qaMute",true));

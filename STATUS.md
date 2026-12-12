@@ -269,4 +269,4 @@ A review of every title-added file found these, all fixed:
 1. Windows build and play-test by hand. Check the music and sound effects, controls and difficulty against a trusted emulator. `tools/coverage_sweep.py` also runs on Windows (it opens windows there).
 2. A real Steam Deck test of the Linux tarball.
 3. Disassembly: firm up the remaining guesses (see the open questions in [docs/DISASSEMBLY.md](docs/DISASSEMBLY.md)).
-4. Android: `android/game.gradle` is written (app id `io.github.wootbeer.btechrecomp`, icon from `boxart.png`, no content import). Still to do: install the SDK packages, build the APK, fix any NDK compile errors, then test on a phone.
+4. Android: the APK builds on Windows with `build_android.ps1`. Start screen has Play and Open launcher; touch controls show on touch and hide on controller input; the Mouse and WASD option is hidden (touches arrive as mouse clicks); new "BT" app icon. Still to test on a phone: dual-stick aiming with a controller, the new start screen, touch controls auto show/hide.
