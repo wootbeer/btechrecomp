@@ -33,6 +33,9 @@ foreach ($item in @(
     if (-not (Test-Path (Join-Path $Sdk $item[0]))) { $missing += "  - " + $item[1] }
 }
 if ($missing) {
+    $ndks = Get-ChildItem (Join-Path $Sdk 'ndk') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name
+    if ($ndks) { $missing += "  (NDK versions found in ${Sdk}\ndk: " + ($ndks -join ', ') + ')' }
+    else { $missing += "  (no NDK found in ${Sdk}\ndk)" }
     Write-Error ("Missing from the Android SDK at ${Sdk}:`n" + ($missing -join "`n") +
         "`nIn Android Studio open Tools > SDK Manager, tick these and press Apply, or pass -Sdk <folder>.")
 }
