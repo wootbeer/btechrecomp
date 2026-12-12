@@ -2,13 +2,13 @@
 #
 #   .\tools\make_release.ps1 -Rom C:\dev\battletech.md
 #
-# Builds the release profile into ..\build\btech-release and writes
-# ..\build\BattleTechRecomp-windows-x64.zip plus a .sha256. -SkipBuild packages an
+# Builds the release profile into build\release and writes
+# build\BattleTechRecomp-windows-x64.zip plus a .sha256. -SkipBuild packages an
 # existing build. A DLL with no licence found (via MSYS2 pacman) is an error unless
 # -AllowMissingLicences is given.
 param(
     [string]$Rom,
-    [string]$BuildDir = (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'build\btech-release'),
+    [string]$BuildDir = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build\release'),
     [string]$Out,
     [string]$MinGW = 'C:\msys64\mingw64\bin',
     [switch]$SkipBuild,

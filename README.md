@@ -51,17 +51,17 @@ git clone --recurse-submodules https://github.com/wootbeer/btechrecomp.git
 .\build.ps1 -Rom C:\path\to\battletech.md
 ```
 
-The game is built to `..\build\btech\bin\BattleTechRecomp.exe`. Run the same command again after changes; it only rebuilds what changed.
+The game is built to `build\btech\bin\BattleTechRecomp.exe`. Run the same command again after changes; it only rebuilds what changed.
 
 **Linux:** install GCC, Ninja and the SDL2 and OpenGL development packages, then:
 
 ```bash
-python3 segagenesisrecomp/tools/build_title.py --title . --rom /path/to/battletech.bin --build-dir ../build/btech
+python3 segagenesisrecomp/tools/build_title.py --title . --rom /path/to/battletech.bin --build-dir build/btech
 ```
 
-**Steam Deck / Linux release:** `tools/build_deck.sh <rom>` builds inside Valve's Steam Runtime with Docker and writes `deck-build/BattleTechRecomp-linux-x86_64.tar.gz`. It runs on any Linux with glibc 2.30 or newer, SteamOS included.
+**Steam Deck / Linux release:** `tools/build_deck.sh <rom>` builds inside Valve's Steam Runtime with Docker and writes `build/deck/BattleTechRecomp-linux-x86_64.tar.gz`. It runs on any Linux with glibc 2.30 or newer, SteamOS included.
 
-**Windows release:** `.\tools\make_release.ps1 -Rom C:\path\to\battletech.md` writes `..\build\BattleTechRecomp-windows-x64.zip` with every DLL it needs and their licences.
+**Windows release:** `.\tools\make_release.ps1 -Rom C:\path\to\battletech.md` writes `build\BattleTechRecomp-windows-x64.zip` with every DLL it needs and their licences.
 
 **Android:** in Android Studio's SDK Manager install Android 15 (API 35), Build-Tools 35.0.0, NDK 27.1.12297006 and Platform-Tools (tick *Show Package Details* on the SDK Tools tab to see the exact versions). With MSYS2 set up as above:
 
@@ -69,7 +69,7 @@ python3 segagenesisrecomp/tools/build_title.py --title . --rom /path/to/battlete
 .\build_android.ps1 -Rom C:\path\to\battletech.md -Install
 ```
 
-It writes `BattleTechRecomp-android-arm64.apk` in the build folder. `-Install` puts it on a phone connected by USB. On other systems use `python3 tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk "$ANDROID_HOME"` with Java 17 to 23.
+It writes `build\android\BattleTechRecomp-android-arm64.apk`. `-Install` puts it on a phone connected by USB. On other systems use `python3 tools/android_build.py --rom <rom> --build-dir <dir> --android-sdk "$ANDROID_HOME"` with Java 17 to 23.
 
 **Before a release:** `python3 tools/coverage_sweep.py <bin folder> <rom>` plays every mission and ending and checks that all of it runs as recompiled code.
 

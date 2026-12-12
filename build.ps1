@@ -7,7 +7,7 @@
 # configure and build steps directly. The ROM is read, never copied.
 param(
     [Parameter(Mandatory = $true)][string]$Rom,
-    [string]$BuildDir = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build\btech'),
+    [string]$BuildDir = (Join-Path $PSScriptRoot 'build\btech'),
     [ValidateSet('quick', 'review', 'release')][string]$Profile = 'quick',
     [ValidateSet('hle', 'lle', 'qa-stop')][string]$Execution = 'hle',
     [string]$MinGW = 'C:\msys64\mingw64\bin',

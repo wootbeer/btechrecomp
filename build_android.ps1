@@ -8,7 +8,7 @@
 # and Android SDK Platform-Tools. Gradle 8.11.1 is downloaded on first run.
 param(
     [Parameter(Mandatory = $true)][string]$Rom,
-    [string]$BuildDir = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build\btech-android'),
+    [string]$BuildDir = (Join-Path $PSScriptRoot 'build\android'),
     [ValidateSet('quick', 'review', 'release')][string]$Profile = 'quick',
     [ValidateSet('arm64-v8a', 'armeabi-v7a', 'x86_64')][string]$Abi = 'arm64-v8a',
     [string]$Sdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }),

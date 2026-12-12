@@ -1,6 +1,5 @@
 # Build output
 /build*/
-/deck-build/
 /coverage-out/
 /game/generated/
 __pycache__/

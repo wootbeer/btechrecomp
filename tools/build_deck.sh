@@ -12,8 +12,8 @@ if [ $# -lt 1 ] || [ ! -f "$1" ]; then
     exit 2
 fi
 rom=$(readlink -f "$1")
-out=$(readlink -m "${2:-$PWD/deck-build}")
 src=$(cd "$(dirname "$0")/.." && pwd)
+out=$(readlink -m "${2:-$src/build/deck}")
 image=registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest
 cache=$out/cache
 mkdir -p "$out/build" "$cache"

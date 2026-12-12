@@ -29,7 +29,7 @@ def main():
     rom = args.rom.resolve(strict=True)
     build = args.build_dir.resolve()
     build.mkdir(parents=True, exist_ok=True)
-    cache = (args.cache_dir or build.parent / 'engine-cache').resolve()
+    cache = (args.cache_dir or TITLE / 'build' / 'engine-cache').resolve()
     cache.mkdir(parents=True, exist_ok=True)
     scratch = build / 'tmp'
     scratch.mkdir(exist_ok=True)
