@@ -1,0 +1,34 @@
+// Android application data for BattleTech Recomp, read by the framework's
+// platform/android build (segagenesisrecomp/docs/ANDROID.md). Build with:
+//
+//   python3 segagenesisrecomp/tools/build_title.py --title . --platform android \
+//     --rom <BattleTech ROM> --prefix btech --target BattleTechRecomp \
+//     --build-dir <dir> --android-sdk "$ANDROID_HOME" --android-abi arm64-v8a
+//
+// No ROM is packaged: the player selects their own cartridge image on first start.
+def titleRoot = file(providers.gradleProperty('genesisTitle').get())
+
+project.ext.genesisGame = [
+    gameRoot        : titleRoot.absolutePath,
+    engineRoot      : new File(titleRoot, 'segagenesisrecomp').absolutePath,
+    uiRoot          : new File(titleRoot, 'recomp-ui').absolutePath,
+    title           : 'BattleTech Recomp',
+    applicationId   : 'io.github.wootbeer.btechrecomp',
+    version         : '0.1.0',      // keep in step with title.json
+    versionCode     : 1,
+    prefix          : 'btech',
+    target          : 'BattleTechRecomp',
+    // The cartridge the setup screen accepts (title.json "cartridge").
+    romCrc          : '409e5d14',
+    romSize         : 2097152,
+    // The runner remembers the ROM in rom-<GameSpec.short_name>.cfg.
+    romConfig       : 'rom-BTECH.cfg',
+    boxart          : 'boxart.png',
+    icon            : '@drawable/campaign_app_icon',   // made from boxart.png
+    resourceRoot    : null,
+    sourceRepository: 'https://github.com/wootbeer/btechrecomp',
+    // BattleTech imports no donor media. tools/btech_no_import.py only answers
+    // the Mods import worker; an empty importFiles list would copy all of tools/.
+    importModule    : 'btech_no_import',
+    importFiles     : ['btech_no_import.py'],
+]

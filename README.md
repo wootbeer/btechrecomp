@@ -57,7 +57,18 @@ The program is `..\build\btech\bin\BattleTechRecomp.exe`. Linux works the same w
 
 - **Windows:** `.\tools\make_release.ps1 -Rom C:\dev\battletech.md` builds the release profile into `..\build\btech-release` and writes `..\build\BattleTechRecomp-windows-x64.zip` (with a `.sha256`). It bundles every DLL the program needs and their licences (from MSYS2's package files) and refuses to pack ROMs, saves, settings or logs.
 - **Linux / Steam Deck:** `tools/build_deck.sh <rom>` (see above).
+- **Android:** see [Building for Android](#building-for-android).
 - **Check before publishing:** `python tools/coverage_sweep.py <bin folder> <rom>` plays every mission and ending and checks that all of it runs as native code.
+
+### Building for Android
+
+This needs Java 17+, CMake 3.24+, Ninja and the Android SDK with `platforms;android-35`, `build-tools;35.0.0` and `ndk;27.1.12297006` (see [segagenesisrecomp/docs/ANDROID.md](https://github.com/mstan/segagenesisrecomp/blob/main/docs/ANDROID.md)). The app's settings are in [android/game.gradle](android/game.gradle).
+
+```bash
+python3 segagenesisrecomp/tools/build_title.py --title . --platform android --rom <rom> --prefix btech --target BattleTechRecomp --build-dir ../build/btech-android --android-sdk "$ANDROID_HOME" --android-abi arm64-v8a
+```
+
+The APK has no ROM in it: on first start the player picks their own BattleTech cartridge image, which is checked against the CRC above. There is no Add to Steam row and online play is off on Android.
 
 Generated C goes in the build directory and is never committed. The ROM is read, never copied into the tree.
 
