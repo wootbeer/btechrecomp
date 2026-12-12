@@ -4,6 +4,8 @@ A static recompilation of **BattleTech: A Game of Armored Combat** (Sega Genesis
 
 This is an unofficial fan project. No game data is included; you need your own copy of the cartridge.
 
+**Beta (0.1.x):** the whole game plays through, but there may still be bugs. Please report them on the [issues page](https://github.com/wootbeer/btechrecomp/issues).
+
 ## Features
 
 - **Screen filters**: CRT, Scanlines, LCD, and Bloom (Esc menu → Video)
@@ -96,4 +98,6 @@ The same credits are in the launcher's **Credits** page and in the Esc menu unde
 
 ## License
 
-The game is © 1994 FASA Corporation / Extreme Entertainment Group. BattleTech is a trademark of its owners. The framework is licensed separately; see `segagenesisrecomp/LICENSE.md`.
+This project's code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md), the same license as the segagenesisrecomp framework: free to use, share and change for any noncommercial purpose. Anyone you share it with must also get the license and its `Required Notice` line. The framework and libraries keep their own licenses (in the release packages, under `licenses/`).
+
+The game is © 1994 FASA Corporation / Extreme Entertainment Group. BattleTech is a trademark of its owners. No game data is included.

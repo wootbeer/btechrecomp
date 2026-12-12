@@ -74,6 +74,7 @@ done
 
 # Licences of the program's own parts.
 eng=$here/segagenesisrecomp
+cp "$here/LICENSE.md" "$stage/licenses/btechrecomp.txt"
 cp "$eng/LICENSE.md" "$stage/licenses/segagenesisrecomp.txt"
 cp "$here/recomp-ui/LICENSE" "$stage/licenses/recomp-ui.txt"
 cp "$here/recomp-ui/src/third_party/imgui/LICENSE.txt" "$stage/licenses/Dear-ImGui.txt"

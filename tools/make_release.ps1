@@ -65,6 +65,7 @@ function Copy-Licence([string]$From, [string]$Name) {
     if (-not (Test-Path -LiteralPath $From)) { throw "Licence file missing: $From" }
     Copy-Item -LiteralPath $From -Destination (Join-Path $lic $Name)
 }
+Copy-Licence (Join-Path $root 'LICENSE.md') 'btechrecomp.txt'
 Copy-Licence (Join-Path $eng 'LICENSE.md') 'segagenesisrecomp.txt'
 Copy-Licence (Join-Path $root 'recomp-ui\LICENSE') 'recomp-ui.txt'
 Copy-Licence (Join-Path $root 'recomp-ui\src\third_party\imgui\LICENSE.txt') 'Dear-ImGui.txt'
