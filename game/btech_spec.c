@@ -1,6 +1,7 @@
 #include "game_spec.h"
 #include "genesis_runtime.h"
 #include "cheats.h"
+#include "fixes.h"
 #include "controls.h"
 #include "revival.h"
 
@@ -12,6 +13,7 @@ static int title_instruction_hook(uint32_t pc)
 {
     if (pc == 0x000200u) title_post_reset();   /* power-on and every reset */
     btech_controls_instruction_hook(pc);
+    btech_fixes_instruction_hook(pc);
     return btech_cheats_instruction_hook(pc);
 }
 static void title_post_reset(void)
@@ -37,7 +39,7 @@ static int title_rb_load(const void *src, size_t len)
     return 1;
 }
 /* Cheats and Operation REVIVAL change the game on this machine only. */
-static int title_netplay_allowed(void) { return !btech_cheats_any() && !revival_active(); }
+static int title_netplay_allowed(void) { return !btech_cheats_any() && !btech_fixes_any() && !revival_active(); }
 static void title_frame_post(uint64_t frame) { (void)frame; btech_cheats_frame(); }
 
 const GameSpec g_game_spec = {

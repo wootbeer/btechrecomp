@@ -12,6 +12,7 @@ This is an unofficial fan project. No game data is included; you need your own c
 - **Rebind controls in game**: keys, pad buttons, device, pad type and deadzone (Esc menu → Input)
 - **Modern controls**: dual-stick (left stick walks the legs, right stick aims the torso) or WASD + mouse aim (Esc menu → Controls; see [docs/CONTROLS.md](docs/CONTROLS.md))
 - **Cheats**: the published Game Genie and Action Replay codes, plus your own in `cheats.txt` (Esc menu → Cheats; see [docs/CHEATS.md](docs/CHEATS.md))
+- **Bug fixes**: optional fixes for bugs in the original game, off by default (Esc menu → Fixes; see [docs/CHEATS.md](docs/CHEATS.md#fixes-for-original-game-bugs))
 - **Operation REVIVAL**: play hack #4240 from its `.ips` file on your normal ROM (Esc menu → Mods; see [docs/MODS.md](docs/MODS.md))
 
 ## Playing

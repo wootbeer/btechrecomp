@@ -71,3 +71,8 @@ kind = "game_hook"
 [[widescreen_site]]   # andi.w #$F0,d5: with B held the legs use $222; aim stores the d-pad there
 addr = 0x00DC16
 kind = "game_hook"
+
+# Fixes for original-game bugs (src/fixes.c), off unless chosen in Esc > Fixes.
+[[widescreen_site]]   # PaletteFlashFade: move.w d0,(a0)+ - step a0 back so each colour is written in place
+addr = 0x016214
+kind = "game_hook"

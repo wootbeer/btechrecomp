@@ -12,7 +12,7 @@
       "cover": "boxart.png",
       "sources": [
         "game/btech_spec.c",
-        "src/screen_filter.c", "src/cheats.c", "src/controls.c", "src/title_ui.c", "src/input_ui.c", "src/portable.c", "src/steam_shortcut.cpp", "src/cli.c", "src/revival.c"
+        "src/screen_filter.c", "src/cheats.c", "src/controls.c", "src/title_ui.c", "src/input_ui.c", "src/portable.c", "src/steam_shortcut.cpp", "src/cli.c", "src/revival.c", "src/fixes.c"
       ],
       "cartridge": {
         "crc32": "409E5D14",

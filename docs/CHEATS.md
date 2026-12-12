@@ -63,6 +63,16 @@ AXYT-CA3Y       # Game Genie on code: only the ones in the table above
 which is not a lives routine in this ROM. It is probably for another revision.
 Use Infinite lives instead.
 
+## Fixes for original-game bugs
+
+**Esc > Fixes** has optional fixes for bugs in the 1994 game. They are off by default, so the game plays exactly like the cartridge unless you switch one on. They are saved in `fixes.ini` and also work from the command line (for example `--fixes.palette_flash=on`). Like cheats, a fix that is on turns off online play.
+
+| Fix | What the original game does | With the fix |
+|---|---|---|
+| Fix the red flash palette | When the Rasalhague assembly plant is destroyed too early, the red flash writes each colour into the next slot and runs on into the palette it should fade back to. The screen breaks into speckled colours and jumps to white. | A clean red flash that fades back to the normal colours, then the game goes on as before. |
+
+Not a bug: the game has unused code for jump jets (hovering with fuel and flame sprites). The routine is switched off on purpose (it never reads the button) and no mech is ever given fuel, so it is a cut feature rather than something to fix.
+
 ## In-game passwords (Genesis)
 
 These are part of the game and work as they do on a Genesis:
