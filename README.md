@@ -12,6 +12,15 @@ This is an unofficial fan project. No game data is included; you need your own c
 - **Cheats**: the published Game Genie and Action Replay codes, plus your own in `cheats.txt` (Esc menu → Cheats; see [docs/CHEATS.md](docs/CHEATS.md))
 - **Operation REVIVAL**: play hack #4240 from its `.ips` file on your normal ROM (Esc menu → Mods; see [docs/MODS.md](docs/MODS.md))
 
+## Playing
+
+1. Download the release for your system: `BattleTechRecomp-windows-x64.zip` for Windows, or `BattleTechRecomp-linux-x86_64.tar.gz` for Linux and Steam Deck.
+2. Unpack it into a folder you can write to (Desktop, Documents, your home folder). Settings, saves and logs are kept in that folder.
+3. Start `BattleTechRecomp.exe` (Linux and Steam Deck: `run.sh`). In the launcher, choose **Change ROM**, pick your BattleTech ROM (see [Supported ROM](#supported-rom)), then start the game.
+4. Press **Esc** in game (or **Back + Start** on a pad) for the menu: video, sound, controls, cheats, mods, save states and Add to Steam.
+
+Controls and the menu are described in [docs/CONTROLS.md](docs/CONTROLS.md), and command-line options in [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md).
+
 ## Supported ROM
 
 | | |
@@ -40,6 +49,12 @@ Or, from any drive (the framework's script refuses build folders on C:):
 `build.ps1` puts `C:\msys64\mingw64\bin` on PATH, checks the tools and builds to `..\build\btech`.
 
 The program is `..\build\btech\bin\BattleTechRecomp.exe`. Linux works the same way with GCC/Clang, SDL2 and OpenGL development packages. For a Linux / Steam Deck release, run `tools/build_deck.sh <rom>` instead (Docker; see [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md#steam-deck)). The build is incremental: run the same command again after changes. See [segagenesisrecomp/docs/BUILDING.md](https://github.com/mstan/segagenesisrecomp/blob/main/docs/BUILDING.md) for profiles and packaging.
+
+### Making a release
+
+- **Windows:** `.\tools\make_release.ps1 -Rom C:\dev\battletech.md` builds the release profile into `..\build\btech-release` and writes `..\build\BattleTechRecomp-windows-x64.zip` (with a `.sha256`). It bundles every DLL the program needs and their licences (from MSYS2's package files) and refuses to pack ROMs, saves, settings or logs.
+- **Linux / Steam Deck:** `tools/build_deck.sh <rom>` (see above).
+- **Check before publishing:** `python tools/coverage_sweep.py <bin folder> <rom>` plays every mission and ending and checks that all of it runs as native code.
 
 Generated C goes in the build directory and is never committed. The ROM is read, never copied into the tree.
 
